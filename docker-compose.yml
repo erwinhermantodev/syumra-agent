@@ -1,0 +1,61 @@
+version: "3.9"
+
+services:
+  bot-router:
+    build: ./bot-router
+    ports:
+      - "8080:8080"
+    env_file: .env
+    depends_on:
+      - commander
+      - reporter
+      - community
+    networks:
+      - agent-net
+    restart: unless-stopped
+
+  commander:
+    build: ./commander
+    expose:
+      - "8081"
+    env_file: .env
+    networks:
+      - agent-net
+    restart: unless-stopped
+
+  reporter:
+    build: ./reporter
+    expose:
+      - "8082"
+    env_file: .env
+    networks:
+      - agent-net
+    restart: unless-stopped
+
+  community:
+    build: ./community
+    expose:
+      - "8083"
+    env_file: .env
+    depends_on:
+      - ollama
+    networks:
+      - agent-net
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    expose:
+      - "11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    networks:
+      - agent-net
+    restart: unless-stopped
+
+volumes:
+  ollama-data:
+
+networks:
+  agent-net:
+    driver: bridge

@@ -1,4 +1,5 @@
 # Syumra AI Agent — Design Document
+
 **Date:** 2026-04-27  
 **Status:** Approved  
 **Author:** Syumra Team
@@ -10,6 +11,7 @@
 A self-hosted AI agent system that automates 60–70% of the Syumra growth strategy execution. It runs entirely in Docker (locally first, then a dedicated VPS) and is controlled exclusively via a single Telegram bot.
 
 Three specialized agents, one Telegram interface:
+
 - **Commander** (Go) — Instagram & TikTok posting/scheduling
 - **Reporter** (Go) — KPI analytics & daily digest
 - **Community** (Python + Ollama) — LLM-powered content generation
@@ -48,13 +50,13 @@ You (Telegram)
 
 ### Services
 
-| Service | Language | Internal Port | Role |
-|---|---|---|---|
-| `bot-router` | Go | 8080 (host-exposed) | Telegram webhook + command router |
-| `commander` | Go | 8081 | IG/TikTok posting & scheduling |
-| `reporter` | Go | 8082 | Analytics pull, KPI digest |
-| `community` | Python (FastAPI) | 8083 | LLM caption/tips/DM generation |
-| `ollama` | - | 11434 | Local LLM (llama3) |
+| Service      | Language         | Internal Port       | Role                              |
+| ------------ | ---------------- | ------------------- | --------------------------------- |
+| `bot-router` | Go               | 8080 (host-exposed) | Telegram webhook + command router |
+| `commander`  | Go               | 8081                | IG/TikTok posting & scheduling    |
+| `reporter`   | Go               | 8082                | Analytics pull, KPI digest        |
+| `community`  | Python (FastAPI) | 8083                | LLM caption/tips/DM generation    |
+| `ollama`     | -                | 11434               | Local LLM (llama3)                |
 
 All services on shared internal Docker network `agent-net`. Only `bot-router:8080` is host-mapped.
 
@@ -63,27 +65,30 @@ All services on shared internal Docker network `agent-net`. Only `bot-router:808
 ## 3. Telegram Commands
 
 ### Commander Agent
-| Command | Action |
-|---|---|
-| `/post_ig <caption>` | Post to Instagram via Meta Graph API |
-| `/post_tt <caption>` | Queue TikTok post (returns upload link) |
-| `/schedule_ig <caption> <time>` | Schedule IG post at specified time |
-| `/status` | Show last 3 posts and their status |
+
+| Command                         | Action                                  |
+| ------------------------------- | --------------------------------------- |
+| `/post_ig <caption>`            | Post to Instagram via Meta Graph API    |
+| `/post_tt <caption>`            | Queue TikTok post (returns upload link) |
+| `/schedule_ig <caption> <time>` | Schedule IG post at specified time      |
+| `/status`                       | Show last 3 posts and their status      |
 
 ### Reporter Agent
-| Command | Action |
-|---|---|
-| `/kpi` | Live IG + TikTok metrics vs. strategy targets |
-| `/report` | Full daily digest (followers, reach, engagement) |
-| `/alert_on` | Enable auto-daily digest at 08:00 WIB |
+
+| Command     | Action                                           |
+| ----------- | ------------------------------------------------ |
+| `/kpi`      | Live IG + TikTok metrics vs. strategy targets    |
+| `/report`   | Full daily digest (followers, reach, engagement) |
+| `/alert_on` | Enable auto-daily digest at 08:00 WIB            |
 
 ### Community Agent (Python + Ollama)
-| Command | Action |
-|---|---|
-| `/tips` | Generate Umrah tip in Indonesian |
-| `/caption <topic>` | Draft IG carousel caption with viral hooks |
-| `/dm <tier> <username>` | Generate influencer DM (nano/micro/macro) |
-| `/faq <question>` | Answer Umrah FAQ in Indonesian |
+
+| Command                 | Action                                     |
+| ----------------------- | ------------------------------------------ |
+| `/tips`                 | Generate Umrah tip in Indonesian           |
+| `/caption <topic>`      | Draft IG carousel caption with viral hooks |
+| `/dm <tier> <username>` | Generate influencer DM (nano/micro/macro)  |
+| `/faq <question>`       | Answer Umrah FAQ in Indonesian             |
 
 ---
 
@@ -155,13 +160,13 @@ syumra-agent/
 
 ## 6. Error Handling
 
-| Scenario | Behavior |
-|---|---|
-| Ollama timeout | Returns cached fallback tip, notifies admin via Telegram |
-| IG API rate limit | Queues post, retries in 15 min, sends Telegram alert |
-| TikTok post fails | Returns manual upload link as fallback |
-| Reporter analytics fail | Returns last cached snapshot with `⚠️ cached` label |
-| Any service down | bot-router catches failed HTTP call, replies: `❌ [service] unavailable` |
+| Scenario                | Behavior                                                                 |
+| ----------------------- | ------------------------------------------------------------------------ |
+| Ollama timeout          | Returns cached fallback tip, notifies admin via Telegram                 |
+| IG API rate limit       | Queues post, retries in 15 min, sends Telegram alert                     |
+| TikTok post fails       | Returns manual upload link as fallback                                   |
+| Reporter analytics fail | Returns last cached snapshot with `⚠️ cached` label                      |
+| Any service down        | bot-router catches failed HTTP call, replies: `❌ [service] unavailable` |
 
 ---
 
@@ -178,6 +183,7 @@ var Phase1Targets = KPITargets{
 ```
 
 Sample `/kpi` output:
+
 ```
 📊 Syumra KPI Report — 27 Apr 2026
 
@@ -197,19 +203,19 @@ TikTok
 
 ## 8. Daily Automation (Cron in Reporter)
 
-| Time (WIB) | Action |
-|---|---|
-| 08:00 | Auto-send `/report` digest to Telegram |
-| 09:00 | Auto-generate + send daily Umrah tip |
-| 21:00 | Evening check — flag if daily post target not met |
+| Time (WIB) | Action                                            |
+| ---------- | ------------------------------------------------- |
+| 08:00      | Auto-send `/report` digest to Telegram            |
+| 09:00      | Auto-generate + send daily Umrah tip              |
+| 21:00      | Evening check — flag if daily post target not met |
 
 ---
 
 ## 9. Environment Variables
 
 ```env
-TELEGRAM_BOT_TOKEN=
-TELEGRAM_CHAT_ID=
+TELEGRAM_BOT_TOKEN=88fc020dfcaa1553dcafbc0f2d593e9d
+TELEGRAM_CHAT_ID=31870838
 META_ACCESS_TOKEN=
 META_PAGE_ID=
 TIKTOK_ACCESS_TOKEN=
@@ -225,6 +231,7 @@ COMMUNITY_URL=http://community:8083
 ## 10. Deployment
 
 ### Local (v1)
+
 ```bash
 docker compose up -d
 docker exec -it syumra-agent-ollama-1 ollama pull llama3
@@ -233,6 +240,7 @@ ngrok http 8080
 ```
 
 ### VPS (v2)
+
 - Same `docker-compose.yml`
 - Replace ngrok with Traefik (same pattern as `syumra-backend/traefik/`)
 - Domain: `agent.syumra.id`

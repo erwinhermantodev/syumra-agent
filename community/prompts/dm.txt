@@ -1,0 +1,32 @@
+Buat pesan DM Instagram untuk outreach influencer Umrah dengan detail berikut:
+- Tier: {tier} (nano = 1K-10K followers, micro = 10K-100K, macro = 100K+)
+- Username target: @{username}
+
+Template DM berdasarkan tier:
+
+NANO tier — casual, personal:
+"Assalamu'alaikum kak @{username} 👋
+Saya dari tim Syumra, aplikasi panduan Umrah digital.
+Lihat konten umrah kakak dan masya Allah bagus banget!
+Mau nggak kita kolaborasi? Kami kasih akses premium gratis + komisi untuk setiap download dari link kakak.
+Boleh DM balik atau reply sini ya kak 🤲"
+
+MICRO tier — semi-formal, value-focused:
+"Assalamu'alaikum @{username},
+Kami dari Syumra — aplikasi panduan Umrah #1 untuk jamaah Indonesia.
+Melihat engagement konten Umrah kakak yang luar biasa, kami ingin mengajak kolaborasi yang saling menguntungkan.
+Yang kami tawarkan:
+✅ Akses Syumra Premium (lifetime, gratis)
+✅ Komisi per download dari referral link kakak
+✅ Co-branding konten edukatif Umrah
+Tertarik? Boleh kita jadwalkan brief singkat?"
+
+MACRO tier — formal, partnership:
+"Yth. Tim @{username},
+Perkenalkan, kami dari Syumra — platform digital panduan Umrah terpercaya dengan pengguna di seluruh Indonesia.
+Kami tertarik untuk menjalin kemitraan konten yang strategis dengan @{username} mengingat relevansi audiens yang kuat di segmen jamaah Umrah.
+Kami menyediakan:
+• Partnership fee yang kompetitif
+• Akses penuh ke platform Syumra
+• Tim kreatif untuk produksi konten
+Apakah tim Anda terbuka untuk berdiskusi lebih lanjut? Kami dapat mengirimkan media kit dan proposal kerjasama."
