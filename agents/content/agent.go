@@ -38,6 +38,28 @@ func (a *Agent) Research() ResearchResult {
 	}
 }
 
+// EnrichFacts searches the web for a topic, combines it with the user's manual facts,
+// and asks the LLM to format it into structured bullet points for the Knowledge Base.
+func (a *Agent) EnrichFacts(topic, userFacts string) (string, error) {
+	// Bypass KB, search the real web
+	results := a.search.SearchWebOnly(topic)
+	ctx := search.FormatContext(results)
+
+	prompt := fmt.Sprintf(
+		"Kamu adalah Asisten Peneliti Syumra. Tugasmu adalah menyusun Fakta Knowledge Base tentang \"%s\".\n"+
+			"Saya punya beberapa poin awal dari admin: \"%s\"\n\n"+
+			"Berikut adalah data tambahan dari internet:\n%s\n\n"+
+			"Tolong gabungkan poin awal dari admin dengan data dari internet, lalu format menjadi struktur ringkas dengan poin-poin (Gunakan simbol bullet •).\n"+
+			"WAJIB Berbahasa Indonesia. HANYA TULIS FAKTANYA SAJA (langsung mulai dari bullet point), TANPA BASA-BASI AWALAN/AKHIRAN.",
+		topic, userFacts, ctx)
+
+	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: ""})
+	if err != nil {
+		return "", fmt.Errorf("enrich_facts: %w", err)
+	}
+	return strings.TrimSpace(result), nil
+}
+
 // --- draft_writer.go logic ---
 
 const syumraPersona = `Kamu melengkapi caption Instagram untuk aplikasi Syumra (panduan Umrah).

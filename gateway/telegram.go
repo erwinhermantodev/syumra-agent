@@ -192,10 +192,17 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 		triggers := strings.TrimSpace(parts[1])
 		facts := strings.TrimSpace(parts[2])
 
-		if err := knowledge.Learn(topic, triggers, facts); err != nil {
+		b.send(chatID, "🔍 Researching and enriching facts for: "+topic+"...")
+		enrichedFacts, err := b.contentAgent.EnrichFacts(topic, facts)
+		if err != nil {
+			reply = "❌ Enrichment failed: " + err.Error()
+			break
+		}
+
+		if err := knowledge.Learn(topic, triggers, enrichedFacts); err != nil {
 			reply = "❌ Gagal: " + err.Error()
 		} else {
-			reply = fmt.Sprintf("✅ Knowledge Base diupdate!\nTopik: *%s*\nTriggers: _%s_", topic, triggers)
+			reply = fmt.Sprintf("✅ Knowledge Base diupdate dengan data web!\nTopik: *%s*\nTriggers: _%s_", topic, triggers)
 		}
 
 	// === Agent 2: Analytics & Insights ===

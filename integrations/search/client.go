@@ -50,6 +50,11 @@ func (c *Client) Search(query string) []Result {
 	}
 
 	// 2. KB miss — fall back to Wikipedia + DuckDuckGo
+	return c.SearchWebOnly(query)
+}
+
+// SearchWebOnly forces a web search (Wikipedia + DDG), bypassing the Knowledge Base.
+func (c *Client) SearchWebOnly(query string) []Result {
 	var results []Result
 
 	// Wikipedia Indonesia
