@@ -26,7 +26,11 @@ def generate(prompt: str, system: str = SYUMRA_PERSONA) -> str:
             timeout=120.0,
         )
         resp.raise_for_status()
-        return resp.json().get("response", "").strip()
+        data = resp.json()
+        # Surface Ollama-level errors immediately (e.g. model not found)
+        if "error" in data:
+            return f"❌ Ollama: {data['error']}"
+        return data.get("response", "").strip()
     except httpx.TimeoutException:
         return "⚠️ Ollama timeout — model is loading. Try again in 30s."
     except Exception as e:

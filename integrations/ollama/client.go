@@ -56,10 +56,14 @@ func (c *Client) Generate(req GenerateRequest) (string, error) {
 	if err := json.Unmarshal(b, &result); err != nil {
 		return "", fmt.Errorf("ollama response parse error: %w", err)
 	}
+	// Surface Ollama-level errors immediately (e.g. model not found)
+	if errMsg, ok := result["error"].(string); ok {
+		return "", fmt.Errorf("ollama: %s", errMsg)
+	}
 	if r, ok := result["response"].(string); ok {
 		return r, nil
 	}
-	return "", fmt.Errorf("unexpected ollama response: %s", string(b))
+	return "", fmt.Errorf("ollama: unexpected response: %s", string(b))
 }
 
 func getEnv(key, fallback string) string {
