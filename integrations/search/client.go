@@ -37,10 +37,11 @@ func New() *Client {
 	return &Client{http: &http.Client{Timeout: 10 * time.Second}}
 }
 
-// Search returns context: KB only if matched, then Wikipedia+DDG as fallback.
+// Search returns context ONLY from the Curated Knowledge Base.
+// It deliberately does NOT fall back to Wikipedia/DDG because Wikipedia
+// returns highly noisy/irrelevant results for specific Umrah queries,
+// which confuses the small local LLM.
 func (c *Client) Search(query string) []Result {
-	// 1. Curated knowledge base — if found, return ONLY this.
-	// Wikipedia for similar queries returns Jerusalem/other results that pollute context.
 	if facts, ok := knowledge.Lookup(query); ok {
 		return []Result{{
 			Title:   "Fakta Umrah",
@@ -49,8 +50,9 @@ func (c *Client) Search(query string) []Result {
 		}}
 	}
 
-	// 2. KB miss — fall back to Wikipedia + DuckDuckGo
-	return c.SearchWebOnly(query)
+	// KB miss — return nil to force LLM to use its own internal knowledge
+	// rather than hallucinating based on garbage Wikipedia extracts.
+	return nil
 }
 
 // SearchWebOnly forces a web search (Wikipedia + DDG), bypassing the Knowledge Base.
