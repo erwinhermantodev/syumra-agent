@@ -155,8 +155,11 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 		if args == "" {
 			args = "umrah"
 		}
-		b.send(chatID, "✍️ Drafting caption for: "+args+"...")
-		draft, err := b.contentAgent.DraftCaption(args)
+		topic := args
+		b.send(chatID, "✍️ Drafting caption for: "+topic+"...")
+		stopHB := b.heartbeat(chatID, "✍️ Caption")
+		draft, err := b.contentAgent.DraftCaption(topic)
+		stopHB()
 		if err != nil {
 			reply = "❌ caption: " + err.Error()
 		} else {
@@ -165,7 +168,9 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 
 	case "tip", "tips":
 		b.send(chatID, "💡 Generating daily tip...")
+		stopHB := b.heartbeat(chatID, "💡 Tips")
 		tip, err := b.contentAgent.DraftTip()
+		stopHB()
 		if err != nil {
 			reply = "❌ tips: " + err.Error()
 		} else {
@@ -228,7 +233,9 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 			username = parts[1]
 		}
 		b.send(chatID, fmt.Sprintf("✍️ Generating %s DM for @%s...", tier, username))
+		stopHB := b.heartbeat(chatID, "✍️ DM")
 		dm, err := b.outreach.GenerateDM(tier, username)
+		stopHB()
 		if err != nil {
 			reply = "❌ dm: " + err.Error()
 		} else {
@@ -289,6 +296,27 @@ func (b *Bot) send(chatID int64, text string) {
 	m := tgbotapi.NewMessage(chatID, text)
 	m.ParseMode = "Markdown"
 	b.api.Send(m)
+}
+
+// heartbeat sends a "still generating" ping every 20s while the LLM is working.
+// Call the returned stop() function when the LLM is done.
+func (b *Bot) heartbeat(chatID int64, label string) (stop func()) {
+	doneCh := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(20 * time.Second)
+		defer ticker.Stop()
+		elapsed := 0
+		for {
+			select {
+			case <-doneCh:
+				return
+			case <-ticker.C:
+				elapsed += 20
+				b.send(chatID, fmt.Sprintf("⏳ %s — LLM still generating... (%ds)", label, elapsed))
+			}
+		}
+	}()
+	return func() { close(doneCh) }
 }
 
 func (b *Bot) addPostLog(platform, caption, status string) {

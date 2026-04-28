@@ -24,7 +24,7 @@ func New() *Client {
 	return &Client{
 		BaseURL: getEnv("OLLAMA_BASE_URL", "http://ollama:11434"),
 		Model:   getEnv("OLLAMA_MODEL", "llama3"),
-		Timeout: 120 * time.Second,
+		Timeout: 240 * time.Second,
 	}
 }
 

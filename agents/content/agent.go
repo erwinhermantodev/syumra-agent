@@ -50,14 +50,19 @@ type DraftResult struct {
 
 // DraftCaption generates an IG carousel caption using viral hook formulas.
 func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
-	prompt := fmt.Sprintf(`Buat caption Instagram carousel tentang: %s
+	prompt := fmt.Sprintf(
+		`Buat caption Instagram carousel tentang: %s
 
-Gunakan viral hook formula:
-1. Curiosity gap: "Hal yang JARANG diketahui jamaah umrah tentang %s..."
-2. Fear+Relief: "Kesalahan umum saat %s — dan cara menghindarinya"
-3. Listicle: "5 tips %s wajib tahu sebelum berangkat"
+Format singkat:
+🔥 [Hook 1-2 kalimat yang memancing rasa ingin tahu]
 
-Format: Hook → 3-5 poin (pakai emoji) → CTA download Syumra → 15 hashtag.`, topic, topic, topic, topic)
+📌 [3-4 poin penting, tiap poin 1 kalimat, pakai emoji berbeda]
+
+💡 [CTA: ajak simpan atau download Syumra]
+
+#umrah #umroh #syumra #panduan_umroh #tipsumrah #jamaahumbrah #masjidilharam #makkah #haji #islam
+
+Bahasa Indonesia. Padat dan to the point.`, topic)
 
 	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: syumraPersona})
 	if err != nil {
