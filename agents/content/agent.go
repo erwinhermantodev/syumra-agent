@@ -40,8 +40,13 @@ func (a *Agent) Research() ResearchResult {
 
 // --- draft_writer.go logic ---
 
-const syumraPersona = `Kamu adalah asisten konten digital Syumra — aplikasi panduan Umrah terpercaya.
-Gaya: hangat, islami, informatif, Bahasa Indonesia conversational. Target: Muslim Indonesia 25-55 tahun.`
+const syumraPersona = `Kamu adalah asisten konten Syumra — aplikasi panduan Umrah.
+ATURAN WAJIB:
+1. Hanya gunakan fakta yang ada dalam konteks yang diberikan.
+2. JANGAN mengarang nama tempat, gerbang, atau fakta yang tidak ada dalam konteks.
+3. Jika konteks tidak memiliki detail cukup, tulis: "Simpan post ini untuk info [topik] di Syumra!"
+4. Bahasa Indonesia conversational, hangat, islami.
+5. Output: HANYA caption Instagram — tidak perlu penjelasan tambahan.`
 
 // DraftResult holds a generated caption with hashtags.
 type DraftResult struct {

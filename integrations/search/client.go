@@ -1,6 +1,11 @@
 // Package search provides a RAG search integration.
-// Integration Layer — fetches real-world facts from Wikipedia + DuckDuckGo.
-// No business logic here — only HTTP fetching and result parsing.
+// Integration Layer — fetches real-world facts from:
+//  1. Curated Umrah knowledge base (most reliable)
+//  2. Wikipedia ID section (Indonesian facts)
+//  3. Wikipedia EN section (English facts, better for specific topics)
+//  4. DuckDuckGo Instant Answer (fallback)
+//
+// No business logic here — only fetching and result parsing.
 package search
 
 import (
@@ -11,6 +16,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/syumra/agent/integrations/knowledge"
 )
 
 // Client fetches search context for RAG (Retrieval Augmented Generation).
@@ -30,105 +37,125 @@ func New() *Client {
 	return &Client{http: &http.Client{Timeout: 10 * time.Second}}
 }
 
-// Search returns a combined context from Wikipedia (ID+EN) and DuckDuckGo.
+// Search returns a ranked context: KB → Wikipedia → DuckDuckGo.
 func (c *Client) Search(query string) []Result {
 	var results []Result
 
-	// 1. Wikipedia Indonesia (preferred — Bahasa Indonesia facts)
-	if r, err := c.wikiSearch(query, "id"); err == nil {
+	// 1. Curated knowledge base — highest reliability, zero hallucination
+	if facts, ok := knowledge.Lookup(query); ok {
+		results = append(results, Result{
+			Title:   "Knowledge Base (Syumra)",
+			Snippet: facts,
+			Source:  "Syumra KB",
+		})
+	}
+
+	// 2. Wikipedia Indonesia — language matches content persona
+	if r, err := c.wikiPageSections(query, "id"); err == nil {
 		results = append(results, r...)
 	}
-	// 2. Wikipedia English (fallback for Masjidil Haram specifics)
-	if r, err := c.wikiSearch(query+" masjidil haram umrah", "en"); err == nil {
+
+	// 3. Wikipedia English — more detailed for Islamic architecture topics
+	enQuery := buildEnglishQuery(query)
+	if r, err := c.wikiPageSections(enQuery, "en"); err == nil {
 		results = append(results, r...)
 	}
-	// 3. DuckDuckGo Instant Answer (zero API key required)
+
+	// 4. DuckDuckGo — fallback for topics not covered above
 	if r, err := c.ddgSearch(query); err == nil {
 		results = append(results, r...)
 	}
 
-	// Deduplicate and cap at 6 results
+	// Deduplicate, cap at 5
 	seen := map[string]bool{}
-	var deduped []Result
+	var out []Result
 	for _, r := range results {
 		if !seen[r.Title] && strings.TrimSpace(r.Snippet) != "" {
 			seen[r.Title] = true
-			deduped = append(deduped, r)
+			out = append(out, r)
 		}
-		if len(deduped) >= 6 {
+		if len(out) >= 5 {
 			break
 		}
 	}
-	return deduped
+	return out
 }
 
-// FormatContext converts results into an LLM-ready context block.
+// FormatContext converts results into a numbered LLM-ready context block.
 func FormatContext(results []Result) string {
 	if len(results) == 0 {
 		return ""
 	}
 	var sb strings.Builder
-	sb.WriteString("=== INFORMASI FAKTUAL (gunakan ini, jangan mengarang) ===\n")
+	sb.WriteString("=== FAKTA AKURAT (WAJIB digunakan, JANGAN tambah informasi lain) ===\n")
 	for i, r := range results {
-		sb.WriteString(fmt.Sprintf("\n[%d] %s (%s)\n%s\n", i+1, r.Title, r.Source, r.Snippet))
+		sb.WriteString(fmt.Sprintf("\n[%d] %s — Sumber: %s\n%s\n", i+1, r.Title, r.Source, r.Snippet))
 	}
-	sb.WriteString("=== END CONTEXT ===")
+	sb.WriteString("\n=== SELESAI — Hanya tulis caption berdasarkan fakta di atas ===")
 	return sb.String()
 }
 
-// ── Wikipedia ─────────────────────────────────────────────────────────────────
+// ── Wikipedia sections (full text, not just summary) ─────────────────────────
 
-func (c *Client) wikiSearch(query, lang string) ([]Result, error) {
-	// Step 1: Search API to find relevant pages
+func (c *Client) wikiPageSections(query, lang string) ([]Result, error) {
+	// Step 1: Find the best matching Wikipedia page
 	searchURL := fmt.Sprintf(
-		"https://%s.wikipedia.org/w/api.php?action=query&list=search&srsearch=%s&srnamespace=0&srlimit=3&format=json",
+		"https://%s.wikipedia.org/w/api.php?action=query&list=search&srsearch=%s&srnamespace=0&srlimit=2&format=json",
 		lang, url.QueryEscape(query),
 	)
 	body, err := c.get(searchURL)
 	if err != nil {
 		return nil, err
 	}
-
 	var searchResp struct {
 		Query struct {
-			Search []struct {
-				Title   string `json:"title"`
-				Snippet string `json:"snippet"`
-			} `json:"search"`
+			Search []struct{ Title string `json:"title"` } `json:"search"`
 		} `json:"query"`
 	}
-	if err := json.Unmarshal(body, &searchResp); err != nil {
+	if err := json.Unmarshal(body, &searchResp); err != nil || len(searchResp.Query.Search) == 0 {
+		return nil, fmt.Errorf("no results")
+	}
+
+	pageTitle := searchResp.Query.Search[0].Title
+
+	// Step 2: Fetch full extract (not just summary intro)
+	extractURL := fmt.Sprintf(
+		"https://%s.wikipedia.org/w/api.php?action=query&titles=%s&prop=extracts&exlimit=1&format=json",
+		lang, url.QueryEscape(pageTitle),
+	)
+	body, err = c.get(extractURL)
+	if err != nil {
+		return nil, err
+	}
+	var extractResp struct {
+		Query struct {
+			Pages map[string]struct {
+				Extract string `json:"extract"`
+				Title   string `json:"title"`
+			} `json:"pages"`
+		} `json:"query"`
+	}
+	if err := json.Unmarshal(body, &extractResp); err != nil {
 		return nil, err
 	}
 
 	var results []Result
-	for _, s := range searchResp.Query.Search {
-		// Step 2: Fetch page summary for clean text
-		summaryURL := fmt.Sprintf(
-			"https://%s.wikipedia.org/api/rest_v1/page/summary/%s",
-			lang, url.PathEscape(s.Title),
-		)
-		sb, err := c.get(summaryURL)
-		if err != nil {
-			continue
-		}
-		var sumResp struct {
-			Extract string `json:"extract"`
-			Title   string `json:"title"`
-		}
-		if err := json.Unmarshal(sb, &sumResp); err != nil {
-			continue
-		}
-		snippet := sumResp.Extract
-		if len(snippet) > 600 {
-			snippet = snippet[:600] + "..."
+	for _, page := range extractResp.Query.Pages {
+		text := stripHTML(page.Extract)
+		// Extract most relevant paragraph — find the one containing query keywords
+		snippet := extractRelevantParagraph(text, query, 800)
+		if snippet == "" {
+			if len(text) > 600 {
+				snippet = text[:600] + "..."
+			} else {
+				snippet = text
+			}
 		}
 		if snippet == "" {
-			// Fall back to search snippet (strip HTML)
-			snippet = stripHTML(s.Snippet)
+			continue
 		}
 		results = append(results, Result{
-			Title:   sumResp.Title,
+			Title:   page.Title,
 			Snippet: snippet,
 			Source:  "Wikipedia " + strings.ToUpper(lang),
 		})
@@ -136,56 +163,89 @@ func (c *Client) wikiSearch(query, lang string) ([]Result, error) {
 	return results, nil
 }
 
+// extractRelevantParagraph finds the paragraph(s) most relevant to the query keywords.
+func extractRelevantParagraph(text, query string, maxLen int) string {
+	keywords := strings.Fields(strings.ToLower(query))
+	paragraphs := strings.Split(text, "\n")
+	best := ""
+	bestScore := 0
+
+	for _, p := range paragraphs {
+		p = strings.TrimSpace(p)
+		if len(p) < 30 {
+			continue
+		}
+		score := 0
+		lower := strings.ToLower(p)
+		for _, kw := range keywords {
+			if strings.Contains(lower, kw) {
+				score++
+			}
+		}
+		if score > bestScore {
+			bestScore = score
+			best = p
+		}
+	}
+	if len(best) > maxLen {
+		return best[:maxLen] + "..."
+	}
+	return best
+}
+
+// buildEnglishQuery translates common Indonesian topic patterns to English for Wikipedia.
+func buildEnglishQuery(query string) string {
+	q := strings.ToLower(query)
+	mappings := map[string]string{
+		"gerbang":        "gates",
+		"pintu":          "gates",
+		"masjidil haram": "Great Mosque of Mecca",
+		"tawaf":          "Tawaf circumambulation",
+		"sai":            "Sa'i Safa Marwah",
+		"sa'i":           "Sa'i Safa Marwah",
+		"ihram":          "Ihram Islam",
+		"miqat":          "Miqat pilgrimage",
+		"ka'bah":         "Kaaba",
+		"kabah":          "Kaaba",
+		"zamzam":         "Zamzam Well",
+	}
+	result := q
+	for id, en := range mappings {
+		result = strings.ReplaceAll(result, id, en)
+	}
+	return result
+}
+
 // ── DuckDuckGo ────────────────────────────────────────────────────────────────
 
 func (c *Client) ddgSearch(query string) ([]Result, error) {
 	ddgURL := fmt.Sprintf(
 		"https://api.duckduckgo.com/?q=%s&format=json&no_html=1&skip_disambig=1",
-		url.QueryEscape(query+" umrah"),
+		url.QueryEscape(query+" umrah makkah"),
 	)
 	body, err := c.get(ddgURL)
 	if err != nil {
 		return nil, err
 	}
-
 	var ddg struct {
-		AbstractText string `json:"AbstractText"`
-		AbstractURL  string `json:"AbstractURL"`
+		AbstractText   string `json:"AbstractText"`
 		AbstractSource string `json:"AbstractSource"`
-		RelatedTopics []struct {
-			Text     string `json:"Text"`
-			FirstURL string `json:"FirstURL"`
-		} `json:"RelatedTopics"`
 	}
-	if err := json.Unmarshal(body, &ddg); err != nil {
-		return nil, err
+	if err := json.Unmarshal(body, &ddg); err != nil || ddg.AbstractText == "" {
+		return nil, fmt.Errorf("no DDG result")
 	}
-
-	var results []Result
-	if ddg.AbstractText != "" {
-		snippet := ddg.AbstractText
-		if len(snippet) > 500 {
-			snippet = snippet[:500] + "..."
-		}
-		results = append(results, Result{
-			Title:   "DuckDuckGo: " + query,
-			Snippet: snippet,
-			Source:  ddg.AbstractSource,
-		})
+	snippet := ddg.AbstractText
+	if len(snippet) > 500 {
+		snippet = snippet[:500] + "..."
 	}
-	for _, rt := range ddg.RelatedTopics {
-		if rt.Text != "" && len(results) < 3 {
-			results = append(results, Result{
-				Title:   "DDG Related",
-				Snippet: rt.Text,
-				Source:  "DuckDuckGo",
-			})
-		}
-	}
-	return results, nil
+	return []Result{{
+		Title:   "DuckDuckGo: " + query,
+		Snippet: snippet,
+		Source:  ddg.AbstractSource,
+	}}, nil
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// ── HTTP helper ───────────────────────────────────────────────────────────────
 
 func (c *Client) get(rawURL string) ([]byte, error) {
 	req, err := http.NewRequest("GET", rawURL, nil)
@@ -205,17 +265,19 @@ func stripHTML(s string) string {
 	var result strings.Builder
 	inTag := false
 	for _, r := range s {
-		if r == '<' {
+		switch {
+		case r == '<':
 			inTag = true
-			continue
-		}
-		if r == '>' {
+		case r == '>':
 			inTag = false
-			continue
-		}
-		if !inTag {
+		case !inTag:
 			result.WriteRune(r)
 		}
 	}
-	return strings.TrimSpace(result.String())
+	// Collapse multiple newlines
+	out := result.String()
+	for strings.Contains(out, "\n\n\n") {
+		out = strings.ReplaceAll(out, "\n\n\n", "\n\n")
+	}
+	return strings.TrimSpace(out)
 }
