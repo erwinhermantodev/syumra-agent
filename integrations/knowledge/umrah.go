@@ -103,7 +103,8 @@ func init() {
 }
 
 // Lookup finds the best matching knowledge entry for a given query using Text Search.
-// Returns (facts, true) if found, ("", false) if no match.
+// It fetches top matches from MongoDB, then does a deterministic substring check
+// to prevent keyword-stuffing false positives from raw textScore.
 func Lookup(query string) (string, bool) {
 	if collection == nil {
 		return "", false
@@ -112,23 +113,64 @@ func Lookup(query string) (string, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Text search matches tokens from the query against the text index
-	filter := bson.M{
-		"$text": bson.M{"$search": query},
-	}
-	
-	// Sort by textScore to get the most relevant result
-	opts := options.FindOne().SetSort(bson.M{"score": bson.M{"$meta": "textScore"}})
+	// 1. Text search to narrow down candidates
+	filter := bson.M{"$text": bson.M{"$search": query}}
+	opts := options.Find().
+		SetSort(bson.M{"score": bson.M{"$meta": "textScore"}}).
+		SetLimit(10)
 
-	var doc Document
-	err := collection.FindOne(ctx, filter, opts).Decode(&doc)
+	cursor, err := collection.Find(ctx, filter, opts)
 	if err != nil {
 		if err != mongo.ErrNoDocuments {
 			log.Printf("knowledge: lookup error: %v", err)
 		}
 		return "", false
 	}
-	return doc.Facts, true
+	defer cursor.Close(ctx)
+
+	var docs []Document
+	if err := cursor.All(ctx, &docs); err != nil {
+		return "", false
+	}
+	if len(docs) == 0 {
+		return "", false
+	}
+
+	// 2. Find the best exact match based on length of matched trigger
+	//    This prevents "restoran makkah" from outscoring a direct "restoran" match.
+	bestMatchLen := -1
+	var bestFacts string
+	qLower := strings.ToLower(query)
+
+	for _, doc := range docs {
+		// Check topic name itself
+		topicLower := strings.ToLower(doc.Topic)
+		if strings.Contains(qLower, topicLower) || strings.Contains(topicLower, qLower) {
+			if len(topicLower) > bestMatchLen {
+				bestMatchLen = len(topicLower)
+				bestFacts = doc.Facts
+			}
+		}
+
+		// Check triggers
+		for _, trigger := range doc.Triggers {
+			t := strings.ToLower(trigger)
+			if strings.Contains(qLower, t) {
+				if len(t) > bestMatchLen {
+					bestMatchLen = len(t)
+					bestFacts = doc.Facts
+				}
+			}
+		}
+	}
+
+	// If we found a deterministic substring match, return it
+	if bestMatchLen > -1 {
+		return bestFacts, true
+	}
+
+	// 3. Fallback to the highest textScore document
+	return docs[0].Facts, true
 }
 
 // Learn adds a new entry to the knowledge base or updates an existing one.

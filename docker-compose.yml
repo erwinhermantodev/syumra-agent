@@ -21,8 +21,8 @@ services:
   # ── MongoDB Database ──
   mongodb:
     image: mongo:latest
-    expose:
-      - "27017"
+    ports:
+      - "27017:27017"
     volumes:
       - mongo-data:/data/db
     networks:

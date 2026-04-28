@@ -313,7 +313,16 @@ func (b *Bot) proxyCommunity(path string, payload map[string]string) string {
 func (b *Bot) send(chatID int64, text string) {
 	m := tgbotapi.NewMessage(chatID, text)
 	m.ParseMode = "Markdown"
-	b.api.Send(m)
+	_, err := b.api.Send(m)
+	if err != nil {
+		log.Printf("⚠️ Markdown send failed (%v), retrying as plain text", err)
+		m2 := tgbotapi.NewMessage(chatID, text)
+		m2.ParseMode = ""
+		_, err2 := b.api.Send(m2)
+		if err2 != nil {
+			log.Printf("❌ send failed entirely: %v", err2)
+		}
+	}
 }
 
 // heartbeat sends a "still generating" ping every 20s while the LLM is working.

@@ -159,6 +159,7 @@ syumra-agent/
 | `/caption <topic>` | `draft_writer.go` | Draft IG carousel caption with viral hooks |
 | `/tips` | `draft_writer.go` | Generate daily Umrah tip (LLM via Ollama) |
 | `/schedule` | `scheduler.go` | Show optimal IG/TikTok posting times |
+| `/learn <topic> \| <triggers> \| <facts>` | `integrations/knowledge` | Train agent with new curated facts (stored in MongoDB) |
 
 ### Agent 2 — Analytics & Insights
 
@@ -252,7 +253,64 @@ TikTok
 
 ---
 
-## 7. Daily Automation (Cron in `gateway/telegram.go`)
+## 7. Knowledge-First RAG Pipeline (MongoDB)
+
+To combat LLM hallucinations (especially on small local models like `llama3.2:1b`), Syumra Agent implements a deterministric RAG (Retrieval Augmented Generation) engine using MongoDB.
+
+1. **MongoDB Text Indexing:** The `integrations/knowledge` layer stores facts in a MongoDB database with a `$text` index on `topic` and `triggers`.
+2. **Deterministic Lookup:** Before calling the LLM, the agent searches MongoDB for an exact knowledge match. If a match is found, the agent bypasses the LLM completely and formats the facts deterministically into a caption.
+3. **Dynamic Training:** Admins can inject new facts at runtime via Telegram using the `/learn` command. The facts are instantly indexed in MongoDB.
+4. **Fallback:** If no KB match is found, it falls back to Wikipedia (ID/EN) and DuckDuckGo via `integrations/search`, injecting the web results into the Ollama LLM prompt.
+
+### Process Flow Diagram
+
+```mermaid
+sequenceDiagram
+    participant Admin as Telegram Admin
+    participant Gateway as Telegram Gateway
+    participant Content as Content Agent
+    participant KB as Knowledge Base (MongoDB)
+    participant Search as Web Search (Wiki/DDG)
+    participant LLM as Ollama LLM
+
+    %% Learning Process
+    rect rgb(230, 240, 255)
+        Note right of Admin: 1. Learning Process (/learn)
+        Admin->>Gateway: /learn Topik | triggers | Fakta
+        Gateway->>KB: Upsert Facts & Update Text Index
+        KB-->>Gateway: Success
+        Gateway-->>Admin: ✅ Knowledge Base diupdate!
+    end
+
+    %% Query Process
+    rect rgb(240, 255, 240)
+        Note right of Admin: 2. Query Process (/caption)
+        Admin->>Gateway: /caption [topic]
+        Gateway->>Content: DraftCaption(topic)
+        Content->>Search: Search(topic)
+        
+        Search->>KB: Lookup(topic) using $text search
+        alt KB Match Found (Deterministic)
+            KB-->>Search: Return exact facts
+            Search-->>Content: Return 1 KB result
+            Content->>Content: buildKBCaption()
+            Note over Content: Bypasses LLM completely!
+        else No KB Match (Generative)
+            KB-->>Search: No match
+            Search->>Search: Fallback to Wikipedia / DDG
+            Search-->>Content: Return web context
+            Content->>LLM: Generate(Prompt + Context)
+            LLM-->>Content: Return generated caption
+        end
+        
+        Content-->>Gateway: DraftResult
+        Gateway-->>Admin: Send formatted message
+    end
+```
+
+---
+
+## 8. Daily Automation (Cron in `gateway/telegram.go`)
 
 | Time (WIB) | Action |
 | --- | --- |
@@ -262,7 +320,7 @@ TikTok
 
 ---
 
-## 8. Error Handling
+## 9. Error Handling
 
 | Scenario | Behavior |
 | --- | --- |
@@ -272,10 +330,11 @@ TikTok
 | Analytics API fail | Returns last cached snapshot with `⚠️ cached` label |
 | Community service down | Gateway catches failed HTTP call, replies `❌ community agent unavailable` |
 | Non-admin message | Silently dropped, logged as `⛔ Ignored chat_id=X` |
+| Telegram Markdown failure | Catches error, retries send instantly as Plain Text (`gateway/telegram.go`) |
 
 ---
 
-## 9. Environment Variables
+## 10. Environment Variables
 
 ```env
 # Telegram
@@ -298,6 +357,9 @@ TIKTOK_OPEN_ID=
 # Internal (Docker network)
 COMMUNITY_URL=http://community:8083
 
+# MongoDB
+MONGODB_URI=mongodb://mongodb:27017
+
 # Ollama
 OLLAMA_BASE_URL=http://ollama:11434
 OLLAMA_MODEL=llama3.2:1b          # or llama3 (4.7 GB) for better quality
@@ -307,7 +369,7 @@ OLLAMA_MODEL=llama3.2:1b          # or llama3 (4.7 GB) for better quality
 
 ---
 
-## 10. Security
+## 11. Security
 
 - **Admin-only gate:** `gateway/telegram.go` checks every message against `TELEGRAM_CHAT_ID`. Non-matching messages are silently dropped.
 - **No external exposure:** All services communicate only on the internal `agent-net` Docker bridge. No ports mapped to host.
@@ -316,7 +378,7 @@ OLLAMA_MODEL=llama3.2:1b          # or llama3 (4.7 GB) for better quality
 
 ---
 
-## 11. LLM Models
+## 12. LLM Models
 
 | Model | Size | Speed | Quality | Use |
 | --- | --- | --- | --- | --- |
@@ -333,7 +395,7 @@ Both models are already pulled in the local Ollama volume.
 
 ---
 
-## 12. Running Locally
+## 13. Running Locally
 
 ```bash
 # 1. Start all services
