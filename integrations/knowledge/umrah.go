@@ -213,7 +213,7 @@ Mas'a (area Sa'i) sudah dilengkapi AC dan lantai marmer.`,
 		},
 	},
 	{
-		Triggers: []string{"ihram", "niat ihram", "miqat", "pakaian ihram"},
+		Triggers: []string{"ihram", "niat ihram", "miqat", "miqot", "mikat", "pakaian ihram"},
 		Entry: Entry{
 			Topic: "Ihram & Miqat",
 			Facts: `Ihram adalah kondisi suci sebelum melakukan Umrah/Haji, dimulai dari Miqat.
