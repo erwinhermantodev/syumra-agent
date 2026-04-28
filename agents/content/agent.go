@@ -185,18 +185,23 @@ func buildKBCaption(topic, kbFacts string) string {
 		toTitleCase(topic)))
 
 	// Up to 3 sections, 2 points each
-	shown := 0
-	secIdx := 0
-	for i, p := range points {
-		if shown >= 6 {
-			break
+	if len(points) == 0 {
+		// Fallback for raw text without bullet points
+		sb.WriteString(strings.TrimSpace(kbFacts) + "\n")
+	} else {
+		shown := 0
+		secIdx := 0
+		for i, p := range points {
+			if shown >= 6 {
+				break
+			}
+			if i%2 == 0 && secIdx < len(sections) {
+				sb.WriteString(fmt.Sprintf("\n📍 *%s*\n", sections[secIdx]))
+				secIdx++
+			}
+			sb.WriteString(p + "\n")
+			shown++
 		}
-		if i%2 == 0 && secIdx < len(sections) {
-			sb.WriteString(fmt.Sprintf("\n📍 *%s*\n", sections[secIdx]))
-			secIdx++
-		}
-		sb.WriteString(p + "\n")
-		shown++
 	}
 
 	if totalLine != "" {
