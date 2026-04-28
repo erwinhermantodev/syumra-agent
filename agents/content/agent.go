@@ -8,16 +8,18 @@ import (
 	"time"
 
 	"github.com/syumra/agent/integrations/ollama"
+	"github.com/syumra/agent/integrations/search"
 )
 
 // Agent orchestrates content creation sub-agents.
 type Agent struct {
-	llm *ollama.Client
+	llm    *ollama.Client
+	search *search.Client
 }
 
 // New creates a Content Factory Agent.
-func New(llm *ollama.Client) *Agent {
-	return &Agent{llm: llm}
+func New(llm *ollama.Client, s *search.Client) *Agent {
+	return &Agent{llm: llm, search: s}
 }
 
 // --- researcher.go logic ---
@@ -48,22 +50,49 @@ type DraftResult struct {
 	Hashtags string
 }
 
-// DraftCaption generates an IG carousel caption using viral hook formulas.
+// DraftCaption generates an IG carousel caption using a RAG pipeline:
+// 1. Search Wikipedia + DuckDuckGo for real facts about the topic
+// 2. Inject facts as context into the Ollama prompt
+// 3. LLM writes a caption grounded in real data, not hallucination
 func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
-	prompt := fmt.Sprintf(
-		`Buat caption Instagram carousel tentang: %s
+	// ── Step 1: Retrieve real-world context ───────────────────────────────
+	results := a.search.Search(topic)
+	ctx := search.FormatContext(results)
 
-Format singkat:
-🔥 [Hook 1-2 kalimat yang memancing rasa ingin tahu]
+	// ── Step 2: Build grounded prompt ────────────────────────────────────
+	var prompt string
+	if ctx != "" {
+		prompt = fmt.Sprintf(
+			`%s
 
-📌 [3-4 poin penting, tiap poin 1 kalimat, pakai emoji berbeda]
+Berdasarkan informasi faktual di atas, buat caption Instagram carousel tentang: %s
 
-💡 [CTA: ajak simpan atau download Syumra]
+Format:
+🔥 [Hook 1-2 kalimat menarik berdasarkan fakta di atas]
 
-#umrah #umroh #syumra #panduan_umroh #tipsumrah #jamaahumbrah #masjidilharam #makkah #haji #islam
+📌 [3-4 fakta penting dan akurat, tiap poin 1 kalimat, pakai emoji]
 
-Bahasa Indonesia. Padat dan to the point.`, topic)
+💡 [CTA: simpan post ini atau download Syumra untuk panduan lengkap]
 
+#umrah #umroh #syumra #panduan_umroh #masjidilharam #makkah #tipsumrah #jamaahumbrah
+
+Bahasa Indonesia. HANYA gunakan fakta dari konteks di atas — jangan mengarang.`,
+			ctx, topic)
+	} else {
+		// Fallback: no search results — use LLM knowledge only
+		prompt = fmt.Sprintf(
+			`Buat caption Instagram carousel tentang: %s
+
+Format:
+🔥 [Hook 1-2 kalimat]
+📌 [3-4 poin penting pakai emoji]
+💡 [CTA Syumra]
+#umrah #umroh #syumra #masjidilharam #makkah #tipsumrah
+
+Bahasa Indonesia. Padat dan akurat.`, topic)
+	}
+
+	// ── Step 3: Generate with Ollama ─────────────────────────────────────
 	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: syumraPersona})
 	if err != nil {
 		return DraftResult{}, fmt.Errorf("draft_writer: %w", err)

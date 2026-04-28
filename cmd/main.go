@@ -11,6 +11,7 @@ import (
 	"github.com/syumra/agent/gateway"
 	"github.com/syumra/agent/integrations/instagram"
 	"github.com/syumra/agent/integrations/ollama"
+	"github.com/syumra/agent/integrations/search"
 	"github.com/syumra/agent/integrations/tiktok"
 )
 
@@ -21,14 +22,15 @@ func main() {
 	}
 
 	// ── Integration Layer ──────────────────────────────────────────────────────
-	ig := instagram.New()
-	tt := tiktok.New()
+	ig  := instagram.New()
+	tt  := tiktok.New()
 	llm := ollama.New()
+	src := search.New() // Wikipedia + DuckDuckGo RAG search
 
 	// ── Agent Layer ────────────────────────────────────────────────────────────
-	contentAgent := content.New(llm)
+	contentAgent   := content.New(llm, src) // RAG: search → LLM
 	analyticsAgent := analytics.New(ig, tt)
-	outreachAgent := outreach.New(llm)
+	outreachAgent  := outreach.New(llm)
 
 	// ── Gateway Layer ──────────────────────────────────────────────────────────
 	bot, err := gateway.New(cfg, ig, tt, contentAgent, analyticsAgent, outreachAgent)
