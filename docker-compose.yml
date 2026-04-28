@@ -9,6 +9,8 @@ services:
     env_file: .env
     depends_on:
       - community
+    volumes:
+      - agent-data:/app/data
     networks:
       - agent-net
     restart: unless-stopped
@@ -39,6 +41,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  agent-data:
   ollama-data:
 
 networks:

@@ -19,6 +19,7 @@ import (
 	"github.com/syumra/agent/agents/content"
 	"github.com/syumra/agent/agents/outreach"
 	"github.com/syumra/agent/integrations/instagram"
+	"github.com/syumra/agent/integrations/knowledge"
 	"github.com/syumra/agent/integrations/tiktok"
 )
 
@@ -179,6 +180,23 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 
 	case "schedule":
 		reply = b.contentAgent.FormatSchedule()
+
+	case "learn":
+		// Format: /learn topic | triggers, comma separated | facts multiline
+		parts := strings.SplitN(args, "|", 3)
+		if len(parts) < 3 {
+			reply = "❌ Format salah.\nGunakan:\n`/learn <topik> | <trigger1, trigger2> | <fakta panjang>`"
+			break
+		}
+		topic := strings.TrimSpace(parts[0])
+		triggers := strings.TrimSpace(parts[1])
+		facts := strings.TrimSpace(parts[2])
+
+		if err := knowledge.Learn(topic, triggers, facts); err != nil {
+			reply = "❌ Gagal: " + err.Error()
+		} else {
+			reply = fmt.Sprintf("✅ Knowledge Base diupdate!\nTopik: *%s*\nTriggers: _%s_", topic, triggers)
+		}
 
 	// === Agent 2: Analytics & Insights ===
 	case "kpi":
@@ -370,6 +388,9 @@ const helpText = `🤖 *Syumra AI Agent*
 
 *Agent 4 — Community (Python + Ollama):*
 /faq <question> — Answer Umrah FAQ
+
+*Agent 5 — Knowledge Base:*
+/learn <topik> | <triggers> | <fakta> — Tambah/Update KB
 
 *Platform:*
 /post\_ig <caption> — Post to Instagram
