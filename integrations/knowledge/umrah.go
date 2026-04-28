@@ -1,102 +1,145 @@
 // Package knowledge provides a curated knowledge base for Umrah topics.
 // Integration Layer — guarantees factually correct context for the LLM.
 // Supports dynamic updates via the Telegram /learn command.
+// Backed by MongoDB for scalable storage and Text Indexing.
 package knowledge
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
-	"sync"
+	"time"
+
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-// Entry holds curated facts for a specific Umrah topic.
+// Document represents a knowledge entry in MongoDB.
+type Document struct {
+	Topic    string   `bson:"topic"`
+	Facts    string   `bson:"facts"`
+	Triggers []string `bson:"triggers"`
+}
+
+// Entry and kbEntry are kept for backward compatibility with the massive defaultIndex.
 type Entry struct {
-	Topic string `json:"topic"`
-	Facts string `json:"facts"` // Plain-text facts ready to inject into LLM prompt
+	Topic string
+	Facts string
 }
 
 type kbEntry struct {
-	Triggers []string `json:"triggers"`
-	Entry    Entry    `json:"entry"`
+	Triggers []string
+	Entry    Entry
 }
 
 var (
-	kbFile = "data/knowledge.json"
-	mu     sync.RWMutex
-	index  []kbEntry
+	client     *mongo.Client
+	collection *mongo.Collection
 )
 
 func init() {
-	// For local development, if /app/data doesn't exist, we use ./data
-	if _, err := os.Stat("/app/data"); err == nil {
-		kbFile = "/app/data/knowledge.json"
+	uri := os.Getenv("MONGODB_URI")
+	if uri == "" {
+		uri = "mongodb://localhost:27017"
 	}
 
-	if err := os.MkdirAll(filepath.Dir(kbFile), 0755); err != nil {
-		log.Printf("knowledge: failed to create data dir: %v", err)
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 
-	load()
-}
-
-// load reads the KB from disk, or seeds it with defaults if missing.
-func load() {
-	mu.Lock()
-	defer mu.Unlock()
-
-	data, err := os.ReadFile(kbFile)
-	if err == nil {
-		if err := json.Unmarshal(data, &index); err == nil {
-			log.Printf("knowledge: loaded %d entries from %s", len(index), kbFile)
-			return
-		}
-		log.Printf("knowledge: failed to parse %s, using defaults: %v", kbFile, err)
-	}
-
-	// Seed defaults
-	index = defaultIndex
-	saveLocked()
-}
-
-// saveLocked writes the KB to disk (must be called with mu.Lock held).
-func saveLocked() {
-	data, err := json.MarshalIndent(index, "", "  ")
+	var err error
+	client, err = mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
-		log.Printf("knowledge: failed to encode kb: %v", err)
+		log.Printf("knowledge: failed to connect to mongo: %v", err)
 		return
 	}
-	if err := os.WriteFile(kbFile, data, 0644); err != nil {
-		log.Printf("knowledge: failed to save kb: %v", err)
+
+	// Verify connection
+	if err := client.Ping(ctx, nil); err != nil {
+		log.Printf("knowledge: mongo ping failed: %v", err)
+		return
+	}
+
+	collection = client.Database("syumra").Collection("knowledge")
+
+	// Create Text Index on triggers and topic
+	indexModel := mongo.IndexModel{
+		Keys: bson.D{
+			{Key: "topic", Value: "text"},
+			{Key: "triggers", Value: "text"},
+		},
+		Options: options.Index().SetWeights(bson.M{
+			"topic":    2,
+			"triggers": 10, // Triggers have highest weight
+		}),
+	}
+	_, err = collection.Indexes().CreateOne(ctx, indexModel)
+	if err != nil {
+		log.Printf("knowledge: failed to create text index: %v", err)
+	}
+
+	// Seed defaults if empty
+	count, err := collection.CountDocuments(ctx, bson.M{})
+	if err == nil && count == 0 {
+		var docs []interface{}
+		for _, kw := range defaultIndex {
+			docs = append(docs, Document{
+				Topic:    kw.Entry.Topic,
+				Facts:    kw.Entry.Facts,
+				Triggers: kw.Triggers,
+			})
+		}
+		_, err = collection.InsertMany(ctx, docs)
+		if err != nil {
+			log.Printf("knowledge: failed to seed defaults: %v", err)
+		} else {
+			log.Printf("knowledge: seeded %d default entries into MongoDB", len(docs))
+		}
+	} else if err == nil {
+		log.Printf("knowledge: connected to MongoDB, found %d entries", count)
 	}
 }
 
-// Lookup finds the best matching knowledge entry for a given query.
+// Lookup finds the best matching knowledge entry for a given query using Text Search.
 // Returns (facts, true) if found, ("", false) if no match.
 func Lookup(query string) (string, bool) {
-	mu.RLock()
-	defer mu.RUnlock()
-
-	q := strings.ToLower(query)
-	for _, kw := range index {
-		for _, trigger := range kw.Triggers {
-			if strings.Contains(q, trigger) {
-				return kw.Entry.Facts, true
-			}
-		}
+	if collection == nil {
+		return "", false
 	}
-	return "", false
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Text search matches tokens from the query against the text index
+	filter := bson.M{
+		"$text": bson.M{"$search": query},
+	}
+	
+	// Sort by textScore to get the most relevant result
+	opts := options.FindOne().SetSort(bson.M{"score": bson.M{"$meta": "textScore"}})
+
+	var doc Document
+	err := collection.FindOne(ctx, filter, opts).Decode(&doc)
+	if err != nil {
+		if err != mongo.ErrNoDocuments {
+			log.Printf("knowledge: lookup error: %v", err)
+		}
+		return "", false
+	}
+	return doc.Facts, true
 }
 
-// Learn adds a new entry to the knowledge base and persists it.
+// Learn adds a new entry to the knowledge base or updates an existing one.
 func Learn(topic, triggersComma, facts string) error {
-	mu.Lock()
-	defer mu.Unlock()
+	if collection == nil {
+		return fmt.Errorf("database not connected")
+	}
 
-	// Parse triggers
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
 	var triggers []string
 	for _, t := range strings.Split(triggersComma, ",") {
 		t = strings.TrimSpace(strings.ToLower(t))
@@ -109,40 +152,19 @@ func Learn(topic, triggersComma, facts string) error {
 		return fmt.Errorf("minimal 1 trigger dibutuhkan")
 	}
 
-	// Add or update
-	entryFound := false
-	for i, kw := range index {
-		if strings.EqualFold(kw.Entry.Topic, topic) {
-			// Update existing
-			index[i].Triggers = append(index[i].Triggers, triggers...)
-			// Deduplicate triggers
-			seen := make(map[string]bool)
-			var uniq []string
-			for _, t := range index[i].Triggers {
-				if !seen[t] {
-					seen[t] = true
-					uniq = append(uniq, t)
-				}
-			}
-			index[i].Triggers = uniq
-			index[i].Entry.Facts = facts
-			entryFound = true
-			break
-		}
+	filter := bson.M{"topic": topic}
+	update := bson.M{
+		"$set": bson.M{
+			"facts": facts,
+		},
+		"$addToSet": bson.M{
+			"triggers": bson.M{"$each": triggers},
+		},
 	}
+	opts := options.Update().SetUpsert(true)
 
-	if !entryFound {
-		index = append(index, kbEntry{
-			Triggers: triggers,
-			Entry: Entry{
-				Topic: topic,
-				Facts: facts,
-			},
-		})
-	}
-
-	saveLocked()
-	return nil
+	_, err := collection.UpdateOne(ctx, filter, update, opts)
+	return err
 }
 
 // defaultIndex is the initial seeded curated knowledge base.
