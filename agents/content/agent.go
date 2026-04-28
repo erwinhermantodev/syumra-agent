@@ -99,9 +99,10 @@ func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
 	if ctx != "" {
 		prompt = fmt.Sprintf(
 			`Kamu copywriter Syumra. Buat caption Instagram tentang "%s".
-Fakta: %s
+Fakta dari internet: %s
 Format: hook singkat → 3 poin fakta (pakai •) → hashtag.
-Bahasa Indonesia.`, topic, ctx)
+Bahasa Indonesia.
+PENTING: Jika Fakta dari internet di atas SAMA SEKALI TIDAK RELEVAN dengan topik "%s" (misalnya hanya menyebut profil tokoh atau sejarah kota secara umum), ABAIKAN fakta tersebut dan gunakan pengetahuan aslimu sendiri mengenai topik ini! Jangan membuat caption tentang hal yang tidak relevan.`, topic, ctx, topic)
 	} else {
 		prompt = fmt.Sprintf(
 			`Kamu copywriter Syumra. Buat caption Instagram tips Umrah tentang "%s".
