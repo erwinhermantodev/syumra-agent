@@ -37,36 +37,36 @@ func New() *Client {
 	return &Client{http: &http.Client{Timeout: 10 * time.Second}}
 }
 
-// Search returns a ranked context: KB → Wikipedia → DuckDuckGo.
+// Search returns context: KB only if matched, then Wikipedia+DDG as fallback.
 func (c *Client) Search(query string) []Result {
-	var results []Result
-
-	// 1. Curated knowledge base — highest reliability, zero hallucination
+	// 1. Curated knowledge base — if found, return ONLY this.
+	// Wikipedia for similar queries returns Jerusalem/other results that pollute context.
 	if facts, ok := knowledge.Lookup(query); ok {
-		results = append(results, Result{
-			Title:   "Knowledge Base (Syumra)",
+		return []Result{{
+			Title:   "Fakta Umrah",
 			Snippet: facts,
 			Source:  "Syumra KB",
-		})
+		}}
 	}
 
-	// 2. Wikipedia Indonesia — language matches content persona
+	// 2. KB miss — fall back to Wikipedia + DuckDuckGo
+	var results []Result
+
+	// Wikipedia Indonesia
 	if r, err := c.wikiPageSections(query, "id"); err == nil {
 		results = append(results, r...)
 	}
-
-	// 3. Wikipedia English — more detailed for Islamic architecture topics
+	// Wikipedia English (translated query)
 	enQuery := buildEnglishQuery(query)
 	if r, err := c.wikiPageSections(enQuery, "en"); err == nil {
 		results = append(results, r...)
 	}
-
-	// 4. DuckDuckGo — fallback for topics not covered above
+	// DuckDuckGo fallback
 	if r, err := c.ddgSearch(query); err == nil {
 		results = append(results, r...)
 	}
 
-	// Deduplicate, cap at 5
+	// Deduplicate, cap at 4
 	seen := map[string]bool{}
 	var out []Result
 	for _, r := range results {
@@ -74,25 +74,25 @@ func (c *Client) Search(query string) []Result {
 			seen[r.Title] = true
 			out = append(out, r)
 		}
-		if len(out) >= 5 {
+		if len(out) >= 4 {
 			break
 		}
 	}
 	return out
 }
 
-// FormatContext converts results into a numbered LLM-ready context block.
+// FormatContext outputs plain-text facts (no numbering/labels).
+// Small LLMs copy numbered structures into their output — plain text prevents this.
 func FormatContext(results []Result) string {
 	if len(results) == 0 {
 		return ""
 	}
 	var sb strings.Builder
-	sb.WriteString("=== FAKTA AKURAT (WAJIB digunakan, JANGAN tambah informasi lain) ===\n")
-	for i, r := range results {
-		sb.WriteString(fmt.Sprintf("\n[%d] %s — Sumber: %s\n%s\n", i+1, r.Title, r.Source, r.Snippet))
+	for _, r := range results {
+		sb.WriteString(r.Snippet)
+		sb.WriteString("\n\n")
 	}
-	sb.WriteString("\n=== SELESAI — Hanya tulis caption berdasarkan fakta di atas ===")
-	return sb.String()
+	return strings.TrimSpace(sb.String())
 }
 
 // ── Wikipedia sections (full text, not just summary) ─────────────────────────

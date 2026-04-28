@@ -40,13 +40,17 @@ func (a *Agent) Research() ResearchResult {
 
 // --- draft_writer.go logic ---
 
-const syumraPersona = `Kamu adalah asisten konten Syumra — aplikasi panduan Umrah.
-ATURAN WAJIB:
-1. Hanya gunakan fakta yang ada dalam konteks yang diberikan.
-2. JANGAN mengarang nama tempat, gerbang, atau fakta yang tidak ada dalam konteks.
-3. Jika konteks tidak memiliki detail cukup, tulis: "Simpan post ini untuk info [topik] di Syumra!"
-4. Bahasa Indonesia conversational, hangat, islami.
-5. Output: HANYA caption Instagram — tidak perlu penjelasan tambahan.`
+const syumraPersona = `Kamu melengkapi caption Instagram untuk aplikasi Syumra (panduan Umrah).
+Lanjutkan dari "🔥 Hook:" yang sudah ditulis.
+Format output:
+🔥 [1-2 kalimat hook menarik]
+📌 [poin 1 — fakta dari FAKTA YANG TERSEDIA]
+📌 [poin 2 — fakta dari FAKTA YANG TERSEDIA]
+📌 [poin 3 — fakta dari FAKTA YANG TERSEDIA]
+💡 [CTA: download Syumra atau simpan post ini]
+#umrah #umroh #syumra #masjidilharam #makkah #tipsumrah #jamaahumbrah
+
+WAJIB: Gunakan HANYA nama/fakta yang ada di bagian FAKTA YANG TERSEDIA. Jangan mengarang.`
 
 // DraftResult holds a generated caption with hashtags.
 type DraftResult struct {
@@ -68,33 +72,19 @@ func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
 	var prompt string
 	if ctx != "" {
 		prompt = fmt.Sprintf(
-			`%s
+			`TUGAS: Buat caption Instagram untuk topik "%s".
 
-Berdasarkan informasi faktual di atas, buat caption Instagram carousel tentang: %s
+FAKTA YANG TERSEDIA:
+%s
 
-Format:
-🔥 [Hook 1-2 kalimat menarik berdasarkan fakta di atas]
-
-📌 [3-4 fakta penting dan akurat, tiap poin 1 kalimat, pakai emoji]
-
-💡 [CTA: simpan post ini atau download Syumra untuk panduan lengkap]
-
-#umrah #umroh #syumra #panduan_umroh #masjidilharam #makkah #tipsumrah #jamaahumbrah
-
-Bahasa Indonesia. HANYA gunakan fakta dari konteks di atas — jangan mengarang.`,
-			ctx, topic)
+CAPTION (tulis langsung tanpa penjelasan):
+🔥 Hook:`, topic, ctx)
 	} else {
-		// Fallback: no search results — use LLM knowledge only
 		prompt = fmt.Sprintf(
-			`Buat caption Instagram carousel tentang: %s
+			`TUGAS: Buat caption Instagram untuk topik "%s".
 
-Format:
-🔥 [Hook 1-2 kalimat]
-📌 [3-4 poin penting pakai emoji]
-💡 [CTA Syumra]
-#umrah #umroh #syumra #masjidilharam #makkah #tipsumrah
-
-Bahasa Indonesia. Padat dan akurat.`, topic)
+CAPTION (tulis langsung tanpa penjelasan):
+🔥 Hook:`, topic)
 	}
 
 	// ── Step 3: Generate with Ollama ─────────────────────────────────────
