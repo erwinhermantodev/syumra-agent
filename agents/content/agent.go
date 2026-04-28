@@ -59,36 +59,35 @@ type DraftResult struct {
 	Hashtags string
 }
 
-// DraftCaption generates an IG carousel caption using a RAG pipeline:
-// 1. Search Wikipedia + DuckDuckGo for real facts about the topic
-// 2. Inject facts as context into the Ollama prompt
-// 3. LLM writes a caption grounded in real data, not hallucination
+// DraftCaption generates an IG carousel caption.
+// KB match   → deterministic template (no LLM, guaranteed accurate)
+// No KB      → LLM with search context (best-effort)
 func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
-	// ── Step 1: Retrieve real-world context ───────────────────────────────
 	results := a.search.Search(topic)
-	ctx := search.FormatContext(results)
 
-	// ── Step 2: Build grounded prompt ────────────────────────────────────
+	// KB-matched: build caption directly — no LLM involved
+	if len(results) == 1 && results[0].Source == "Syumra KB" {
+		caption := buildKBCaption(topic, results[0].Snippet)
+		return DraftResult{Caption: caption, Hashtags: extractHashtags(caption)}, nil
+	}
+
+	// No KB match: use LLM with whatever search context we found
+	ctx := search.FormatContext(results)
 	var prompt string
 	if ctx != "" {
 		prompt = fmt.Sprintf(
-			`TUGAS: Buat caption Instagram untuk topik "%s".
-
-FAKTA YANG TERSEDIA:
-%s
-
-CAPTION (tulis langsung tanpa penjelasan):
-🔥 Hook:`, topic, ctx)
+			`Kamu copywriter Syumra. Buat caption Instagram tentang "%s".
+Fakta: %s
+Format: hook singkat → 3 poin fakta (pakai •) → hashtag.
+Bahasa Indonesia.`, topic, ctx)
 	} else {
 		prompt = fmt.Sprintf(
-			`TUGAS: Buat caption Instagram untuk topik "%s".
-
-CAPTION (tulis langsung tanpa penjelasan):
-🔥 Hook:`, topic)
+			`Kamu copywriter Syumra. Buat caption Instagram tips Umrah tentang "%s".
+Format: hook singkat → 3 poin (pakai •) → hashtag.
+Bahasa Indonesia.`, topic)
 	}
 
-	// ── Step 3: Generate with Ollama ─────────────────────────────────────
-	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: syumraPersona})
+	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: ""})
 	if err != nil {
 		return DraftResult{}, fmt.Errorf("draft_writer: %w", err)
 	}
@@ -157,4 +156,65 @@ func extractHashtags(text string) string {
 		}
 	}
 	return strings.Join(tags, " ")
+}
+
+// buildKBCaption formats curated KB facts into an IG caption — no LLM.
+func buildKBCaption(topic, kbFacts string) string {
+	var sb strings.Builder
+
+	// Parse structured bullet points and section headers from KB text
+	var points []string
+	var sections []string
+	var totalLine string
+	for _, line := range strings.Split(kbFacts, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "•") {
+			points = append(points, line)
+		} else if strings.HasPrefix(strings.ToLower(line), "total") {
+			totalLine = line
+		} else if strings.HasSuffix(line, ":") && strings.ToUpper(line[:1]) == line[:1] {
+			sections = append(sections, strings.TrimSuffix(line, ":"))
+		}
+	}
+
+	// Hook
+	sb.WriteString(fmt.Sprintf("🔥 *%s* — fakta yang wajib kamu tahu sebelum Umrah!\n\n",
+		toTitleCase(topic)))
+
+	// Up to 3 sections, 2 points each
+	shown := 0
+	secIdx := 0
+	for i, p := range points {
+		if shown >= 6 {
+			break
+		}
+		if i%2 == 0 && secIdx < len(sections) {
+			sb.WriteString(fmt.Sprintf("\n📍 *%s*\n", sections[secIdx]))
+			secIdx++
+		}
+		sb.WriteString(p + "\n")
+		shown++
+	}
+
+	if totalLine != "" {
+		sb.WriteString(fmt.Sprintf("\n✅ %s\n", totalLine))
+	}
+
+	sb.WriteString("\n💡 *Simpan post ini* untuk referensi saat di Makkah!\n")
+	sb.WriteString("Download *Syumra* — panduan Umrah lengkap offline 📱\n")
+	sb.WriteString("\n#umrah #umroh #masjidilharam #makkah #syumra #panduan_umroh #tipsumrah #jamaahumbrah")
+	return sb.String()
+}
+
+func toTitleCase(s string) string {
+	words := strings.Fields(s)
+	for i, w := range words {
+		if len(w) > 0 {
+			words[i] = strings.ToUpper(string(w[0])) + strings.ToLower(w[1:])
+		}
+	}
+	return strings.Join(words, " ")
 }
