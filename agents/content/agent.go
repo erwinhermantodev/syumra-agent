@@ -47,11 +47,14 @@ func (a *Agent) EnrichFacts(topic, userFacts string) (string, error) {
 
 	prompt := fmt.Sprintf(
 		"Kamu adalah Asisten Peneliti Syumra. Tugasmu adalah menyusun Fakta Knowledge Base tentang \"%s\".\n"+
-			"Saya punya beberapa poin awal dari admin: \"%s\"\n\n"+
-			"Berikut adalah data tambahan dari internet:\n%s\n\n"+
-			"Tolong gabungkan poin awal dari admin dengan data dari internet, lalu format menjadi struktur ringkas dengan poin-poin (Gunakan simbol bullet •).\n"+
-			"WAJIB Berbahasa Indonesia. HANYA TULIS FAKTANYA SAJA (langsung mulai dari bullet point), TANPA BASA-BASI AWALAN/AKHIRAN.",
-		topic, userFacts, ctx)
+			"Poin WAJIB dari admin: \"%s\"\n\n"+
+			"Referensi tambahan dari internet:\n%s\n\n"+
+			"ATURAN SANGAT PENTING:\n"+
+			"1. Fakta dari admin WAJIB menjadi fokus utama.\n"+
+			"2. JIKA referensi internet SAMA SEKALI TIDAK RELEVAN dengan topik \"%s\" (misalnya membahas biografi tokoh, sejarah Wikipedia yang tidak nyambung), BUANG referensi internet itu! JANGAN MASUKKAN data yang tidak relevan.\n"+
+			"3. Format hasil akhir menjadi struktur ringkas dengan poin-poin (Gunakan simbol bullet •).\n"+
+			"WAJIB Berbahasa Indonesia. HANYA TULIS FAKTANYA SAJA, TANPA kalimat pembuka/penutup.",
+		topic, userFacts, ctx, topic)
 
 	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: ""})
 	if err != nil {
