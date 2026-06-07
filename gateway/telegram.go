@@ -45,6 +45,8 @@ func LoadConfig() Config {
 type Bot struct {
 	cfg          Config
 	api          *tgbotapi.BotAPI
+	ig           *instagram.Client
+	tt           *tiktok.Client
 	contentAgent *content.Agent
 	analytics    *analytics.Agent
 	outreach     *outreach.Agent
@@ -75,6 +77,8 @@ func New(cfg Config, ig *instagram.Client, tt *tiktok.Client,
 	return &Bot{
 		cfg:          cfg,
 		api:          api,
+		ig:           ig,
+		tt:           tt,
 		contentAgent: ca,
 		analytics:    ana,
 		outreach:     out,
@@ -143,6 +147,8 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 	args := strings.TrimSpace(msg.CommandArguments())
 	chatID := msg.Chat.ID
 
+	log.Printf("📥 Received command from admin: /%s %s", cmd, args)
+
 	var reply string
 
 	switch cmd {
@@ -182,27 +188,52 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 		reply = b.contentAgent.FormatSchedule()
 
 	case "learn":
-		// Format: /learn topic | triggers, comma separated | facts multiline
-		parts := strings.SplitN(args, "|", 3)
-		if len(parts) < 3 {
-			reply = "❌ Format salah.\nGunakan:\n`/learn <topik> | <trigger1, trigger2> | <fakta panjang>`"
-			break
-		}
-		topic := strings.TrimSpace(parts[0])
-		triggers := strings.TrimSpace(parts[1])
-		facts := strings.TrimSpace(parts[2])
-
-		b.send(chatID, "🔍 Researching and enriching facts for: "+topic+"...")
-		enrichedFacts, err := b.contentAgent.EnrichFacts(topic, facts)
-		if err != nil {
-			reply = "❌ Enrichment failed: " + err.Error()
+		if args == "" {
+			reply = "❌ Penggunaan:\n• Auto-Learn: `/learn <topik>`\n• Manual: `/learn <topik> | <triggers> | <fakta>`"
 			break
 		}
 
-		if err := knowledge.Learn(topic, triggers, enrichedFacts); err != nil {
-			reply = "❌ Gagal: " + err.Error()
+		// Check if it's the manual or auto-learn path
+		if !strings.Contains(args, "|") {
+			// Auto-learn path
+			topic := args
+			b.send(chatID, "🔍 Scraping web and auto-generating Knowledge Base for: "+topic+"...")
+			stopHB := b.heartbeat(chatID, "🔍 Auto-learning")
+			res, err := b.contentAgent.AutoLearn(topic)
+			stopHB()
+			if err != nil {
+				reply = "❌ Auto-Learn failed: " + err.Error()
+				break
+			}
+
+			if err := knowledge.Learn(topic, res.Triggers, res.Facts); err != nil {
+				reply = "❌ Gagal menyimpan KB: " + err.Error()
+			} else {
+				reply = fmt.Sprintf("✅ Knowledge Base otomatis diupdate!\n\nTopik: *%s*\nTriggers: _%s_\n\n*Fakta Terstruktur:*\n%s", topic, res.Triggers, res.Facts)
+			}
 		} else {
-			reply = fmt.Sprintf("✅ Knowledge Base diupdate dengan data web!\nTopik: *%s*\nTriggers: _%s_", topic, triggers)
+			// Manual path
+			parts := strings.SplitN(args, "|", 3)
+			if len(parts) < 3 {
+				reply = "❌ Format manual salah.\nGunakan:\n`/learn <topik> | <trigger1, trigger2> | <fakta panjang>`"
+				break
+			}
+			topic := strings.TrimSpace(parts[0])
+			triggers := strings.TrimSpace(parts[1])
+			facts := strings.TrimSpace(parts[2])
+
+			b.send(chatID, "🔍 Researching and enriching facts for: "+topic+"...")
+			enrichedFacts, err := b.contentAgent.EnrichFacts(topic, facts)
+			if err != nil {
+				reply = "❌ Enrichment failed: " + err.Error()
+				break
+			}
+
+			if err := knowledge.Learn(topic, triggers, enrichedFacts); err != nil {
+				reply = "❌ Gagal: " + err.Error()
+			} else {
+				reply = fmt.Sprintf("✅ Knowledge Base diupdate dengan data web!\nTopik: *%s*\nTriggers: _%s_", topic, triggers)
+			}
 		}
 
 	// === Agent 2: Analytics & Insights ===
@@ -281,10 +312,47 @@ func (b *Bot) dispatch(msg *tgbotapi.Message) {
 
 	// === Posting (IG / TikTok) ===
 	case "post_ig":
-		reply = b.proxyCommunity("/post/instagram", map[string]string{"caption": args})
+		if args == "" {
+			reply = "❌ Usage: /post_ig <topic or caption>"
+			break
+		}
+		caption := args
+		if len(args) < 50 {
+			b.send(chatID, "✍️ Drafting caption for topic: "+args+"...")
+			draft, err := b.contentAgent.DraftCaption(args)
+			if err != nil {
+				reply = "❌ caption draft failed: " + err.Error()
+				break
+			}
+			caption = draft.Caption
+		}
+		b.send(chatID, "📸 Publishing to Instagram...")
+		result, err := b.ig.Publish(instagram.PostRequest{Caption: caption})
+		if err != nil {
+			b.addPostLog("Instagram", caption, "failed")
+			reply = "❌ IG publish failed: " + err.Error()
+		} else {
+			b.addPostLog("Instagram", caption, "published")
+			reply = "✅ Post published to Instagram! ID: " + result.PostID
+		}
 
 	case "post_tt":
-		reply = b.proxyCommunity("/post/tiktok", map[string]string{"caption": args})
+		if args == "" {
+			reply = "❌ Usage: /post_tt <topic or caption>"
+			break
+		}
+		caption := args
+		if len(args) < 50 {
+			b.send(chatID, "✍️ Drafting caption for topic: "+args+"...")
+			draft, err := b.contentAgent.DraftCaption(args)
+			if err != nil {
+				reply = "❌ caption draft failed: " + err.Error()
+				break
+			}
+			caption = draft.Caption
+		}
+		b.addPostLog("TikTok", caption, "queued")
+		reply = b.tt.PreparePost(caption)
 
 	case "status":
 		reply = b.formatPostStatus()

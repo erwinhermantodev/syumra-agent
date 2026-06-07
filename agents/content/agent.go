@@ -86,7 +86,7 @@ type DraftResult struct {
 
 // DraftCaption generates an IG carousel caption.
 // KB match   → deterministic template (no LLM, guaranteed accurate)
-// No KB      → LLM with search context (best-effort)
+// No KB      → web search fallback with relevancy filter → LLM (best-effort)
 func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
 	results := a.search.Search(topic)
 
@@ -96,8 +96,27 @@ func (a *Agent) DraftCaption(topic string) (DraftResult, error) {
 		return DraftResult{Caption: caption, Hashtags: extractHashtags(caption)}, nil
 	}
 
-	// No KB match: use LLM with whatever search context we found
-	ctx := search.FormatContext(results)
+	// No KB match: fallback to web search (SearXNG → Tavily → Wikipedia → DDG)
+	webResults := a.search.SearchWebOnly(topic)
+
+	// Relevancy filter — discard geographic noise, keep Umrah-related content
+	var filtered []search.Result
+	relevancyKeywords := []string{
+		"umrah", "umroh", "tawaf", "sai", "sa'i", "ihram", "miqat",
+		"kabah", "ka'bah", "makkah", "madinah", "islam", "haji",
+		"masjidil haram", "zamzam", "safa", "marwah", "tahallul",
+	}
+	for _, r := range webResults {
+		lowerContent := strings.ToLower(r.Snippet)
+		for _, kw := range relevancyKeywords {
+			if strings.Contains(lowerContent, kw) {
+				filtered = append(filtered, r)
+				break
+			}
+		}
+	}
+
+	ctx := search.FormatContext(filtered)
 	var prompt string
 	if ctx != "" {
 		prompt = fmt.Sprintf(
@@ -178,7 +197,10 @@ func extractHashtags(text string) string {
 	var tags []string
 	for _, word := range strings.Fields(text) {
 		if strings.HasPrefix(word, "#") {
-			tags = append(tags, word)
+			cleaned := strings.TrimRight(word, ".,!?;:")
+			if cleaned != "#" {
+				tags = append(tags, cleaned)
+			}
 		}
 	}
 	return strings.Join(tags, " ")
@@ -249,3 +271,96 @@ func toTitleCase(s string) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// AutoLearnResult holds the generated triggers and facts.
+type AutoLearnResult struct {
+	Triggers string
+	Facts    string
+}
+
+// AutoLearn fetches web search facts, filters them for relevancy, and uses the LLM to generate triggers and structured facts.
+func (a *Agent) AutoLearn(topic string) (AutoLearnResult, error) {
+	// 1. Search Web
+	webResults := a.search.SearchWebOnly(topic)
+
+	// Relevancy filter
+	var filtered []search.Result
+	relevancyKeywords := []string{
+		"umrah", "umroh", "tawaf", "sai", "sa'i", "ihram", "miqat",
+		"kabah", "ka'bah", "makkah", "madinah", "islam", "haji",
+		"masjidil haram", "zamzam", "safa", "marwah", "tahallul",
+	}
+	for _, r := range webResults {
+		lowerContent := strings.ToLower(r.Snippet)
+		for _, kw := range relevancyKeywords {
+			if strings.Contains(lowerContent, kw) {
+				filtered = append(filtered, r)
+				break
+			}
+		}
+	}
+
+	ctx := search.FormatContext(filtered)
+	if ctx == "" {
+		return AutoLearnResult{}, fmt.Errorf("no relevant web facts found for topic %q", topic)
+	}
+
+	// 2. Draft LLM Prompt
+	prompt := fmt.Sprintf(
+		`Kamu adalah Asisten Peneliti Syumra. Tugasmu adalah menganalisis topik "%s" dan menghasilkan data Knowledge Base untuk panduan Umrah.
+
+Gunakan referensi fakta dari internet berikut:
+%s
+
+ATURAN OUTPUT:
+1. Hasilkan 3-5 keyword trigger pencarian yang relevan, dipisahkan dengan koma (misalnya: trigger1, trigger2).
+2. Hasilkan fakta terstruktur dalam bentuk bullet points (•) pendek dan akurat.
+3. Format output harus persis seperti di bawah ini, tanpa kalimat pembuka atau penutup:
+
+TRIGGERS: <tuliskan keyword triggers di sini>
+FACTS:
+• <fakta terstruktur 1>
+• <fakta terstruktur 2>
+• <fakta terstruktur 3>`,
+		topic, ctx)
+
+	result, err := a.llm.Generate(ollama.GenerateRequest{Prompt: prompt, System: ""})
+	if err != nil {
+		return AutoLearnResult{}, fmt.Errorf("llm generation: %w", err)
+	}
+
+	// 3. Parse LLM response
+	var triggers string
+	var facts []string
+
+	lines := strings.Split(result, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(strings.ToUpper(line), "TRIGGERS:") {
+			triggers = strings.TrimSpace(line[len("TRIGGERS:"):])
+		} else if strings.HasPrefix(line, "•") {
+			facts = append(facts, line)
+		} else if strings.HasPrefix(line, "-") {
+			// Convert hyphens to bullet points just in case
+			facts = append(facts, "•"+line[1:])
+		}
+	}
+
+	if triggers == "" {
+		// Fallback: use topic itself as the trigger if LLM missed it
+		triggers = topic
+	}
+
+	if len(facts) == 0 {
+		return AutoLearnResult{}, fmt.Errorf("llm failed to extract structured facts: %s", result)
+	}
+
+	return AutoLearnResult{
+		Triggers: triggers,
+		Facts:    strings.Join(facts, "\n"),
+	}, nil
+}
+

@@ -1,19 +1,23 @@
 // Package search provides a RAG search integration.
 // Integration Layer — fetches real-world facts from:
-//  1. Curated Umrah knowledge base (most reliable)
-//  2. Wikipedia ID section (Indonesian facts)
-//  3. Wikipedia EN section (English facts, better for specific topics)
-//  4. DuckDuckGo Instant Answer (fallback)
+//  1. MongoDB search cache (24h TTL)
+//  2. Curated Umrah knowledge base (most reliable)
+//  3. SearXNG self-hosted metasearch
+//  4. Tavily AI Search API (if TAVILY_API_KEY set)
+//  5. Wikipedia ID/EN section
+//  6. DuckDuckGo Instant Answer (fallback)
 //
 // No business logic here — only fetching and result parsing.
 package search
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -22,19 +26,25 @@ import (
 
 // Client fetches search context for RAG (Retrieval Augmented Generation).
 type Client struct {
-	http *http.Client
+	http       *http.Client
+	searxngURL string
+	tavilyKey  string
 }
 
 // Result holds a single search snippet.
 type Result struct {
-	Title   string
-	Snippet string
-	Source  string
+	Title   string `bson:"title"   json:"title"`
+	Snippet string `bson:"snippet" json:"snippet"`
+	Source  string `bson:"source"  json:"source"`
 }
 
 // New returns a search Client.
 func New() *Client {
-	return &Client{http: &http.Client{Timeout: 10 * time.Second}}
+	return &Client{
+		http:       &http.Client{Timeout: 10 * time.Second},
+		searxngURL: getEnv("SEARXNG_URL", "http://searxng:8080"),
+		tavilyKey:  os.Getenv("TAVILY_API_KEY"),
+	}
 }
 
 // Search returns context ONLY from the Curated Knowledge Base.
@@ -55,20 +65,37 @@ func (c *Client) Search(query string) []Result {
 	return nil
 }
 
-// SearchWebOnly forces a web search (Wikipedia + DDG), bypassing the Knowledge Base.
+// SearchWebOnly forces a web search, bypassing the Knowledge Base.
+// Provider chain: Cache → SearXNG → Tavily → Wikipedia ID → Wikipedia EN → DuckDuckGo.
+// Results are cached asynchronously with a 24-hour TTL.
 func (c *Client) SearchWebOnly(query string) []Result {
+	// 1. Check MongoDB cache first (~0ms)
+	if cached, ok := GetCache(query); ok {
+		return cached
+	}
+
 	var results []Result
 
-	// Wikipedia Indonesia
+	// 2. Try SearXNG (self-hosted, Bahasa ID)
+	if r, err := c.searxngSearch(query); err == nil && len(r) > 0 {
+		results = append(results, r...)
+	} else {
+		// 3. Fallback to Tavily (only if TAVILY_API_KEY set)
+		if r, err := c.tavilySearch(query); err == nil && len(r) > 0 {
+			results = append(results, r...)
+		}
+	}
+
+	// 4. Wikipedia Indonesia (always appended as supplement)
 	if r, err := c.wikiPageSections(query, "id"); err == nil {
 		results = append(results, r...)
 	}
-	// Wikipedia English (translated query)
+	// 5. Wikipedia English (translated query)
 	enQuery := buildEnglishQuery(query)
 	if r, err := c.wikiPageSections(enQuery, "en"); err == nil {
 		results = append(results, r...)
 	}
-	// DuckDuckGo fallback
+	// 6. DuckDuckGo fallback
 	if r, err := c.ddgSearch(query); err == nil {
 		results = append(results, r...)
 	}
@@ -85,6 +112,12 @@ func (c *Client) SearchWebOnly(query string) []Result {
 			break
 		}
 	}
+
+	// Cache asynchronously for 24h
+	if len(out) > 0 {
+		SetCacheAsync(query, out)
+	}
+
 	return out
 }
 
@@ -100,6 +133,88 @@ func FormatContext(results []Result) string {
 		sb.WriteString("\n\n")
 	}
 	return strings.TrimSpace(sb.String())
+}
+
+// ── SearXNG (self-hosted metasearch) ──────────────────────────────────────────
+
+func (c *Client) searxngSearch(query string) ([]Result, error) {
+	reqURL := fmt.Sprintf("%s/search?q=%s&format=json&language=id", c.searxngURL, url.QueryEscape(query))
+	body, err := c.get(reqURL)
+	if err != nil {
+		return nil, err
+	}
+	var data struct {
+		Results []struct {
+			Title   string `json:"title"`
+			Content string `json:"content"`
+			URL     string `json:"url"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(body, &data); err != nil {
+		return nil, err
+	}
+	var results []Result
+	for i, r := range data.Results {
+		if i >= 5 {
+			break
+		}
+		snippet := stripHTML(r.Content)
+		if len(snippet) > 500 {
+			snippet = snippet[:500] + "..."
+		}
+		results = append(results, Result{
+			Title:   r.Title,
+			Snippet: snippet,
+			Source:  "SearXNG",
+		})
+	}
+	return results, nil
+}
+
+// ── Tavily AI Search API ──────────────────────────────────────────────────────
+
+func (c *Client) tavilySearch(query string) ([]Result, error) {
+	if c.tavilyKey == "" {
+		return nil, fmt.Errorf("tavily: TAVILY_API_KEY not set")
+	}
+	payload := map[string]interface{}{
+		"api_key":            c.tavilyKey,
+		"query":              query,
+		"search_depth":       "basic",
+		"include_answer":     false,
+		"max_results":        5,
+	}
+	b, _ := json.Marshal(payload)
+	resp, err := c.http.Post("https://api.tavily.com/search", "application/json", bytes.NewBuffer(b))
+	if err != nil {
+		return nil, fmt.Errorf("tavily: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+
+	var data struct {
+		Results []struct {
+			Title   string `json:"title"`
+			Content string `json:"content"`
+			URL     string `json:"url"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(body, &data); err != nil {
+		return nil, fmt.Errorf("tavily parse: %w", err)
+	}
+	var results []Result
+	for _, r := range data.Results {
+		snippet := r.Content
+		if len(snippet) > 500 {
+			snippet = snippet[:500] + "..."
+		}
+		results = append(results, Result{
+			Title:   r.Title,
+			Snippet: snippet,
+			Source:  "Tavily",
+		})
+	}
+	return results, nil
 }
 
 // ── Wikipedia sections (full text, not just summary) ─────────────────────────
@@ -287,4 +402,11 @@ func stripHTML(s string) string {
 		out = strings.ReplaceAll(out, "\n\n\n", "\n\n")
 	}
 	return strings.TrimSpace(out)
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }

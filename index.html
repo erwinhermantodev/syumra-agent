@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Syumra Agent — Deep Concept Documentation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0f0f11;
+    --surface: #17171a;
+    --surface2: #1e1e22;
+    --border: #2a2a30;
+    --border-soft: #222228;
+    --text: #e8e8ec;
+    --text-muted: #7a7a88;
+    --text-dim: #4a4a58;
+    --accent: #c9a96e;       /* warm gold */
+    --accent-soft: #c9a96e22;
+    --green: #5db87a;
+    --green-soft: #5db87a18;
+    --blue: #6ba3d6;
+    --blue-soft: #6ba3d618;
+    --red: #d67a6b;
+    --red-soft: #d67a6b18;
+    --purple: #a87fd4;
+    --purple-soft: #a87fd418;
+    --mono: 'IBM Plex Mono', monospace;
+    --serif: 'Lora', Georgia, serif;
+    --sans: 'DM Sans', system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .layout { display: flex; min-height: 100vh; }
+
+  nav {
+    width: 240px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 32px 0;
+    scrollbar-width: thin;
+  }
+
+  nav .logo {
+    padding: 0 24px 24px;
+    border-bottom: 1px solid var(--border-soft);
+    margin-bottom: 20px;
+  }
+
+  nav .logo-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  nav .logo-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  nav ul { list-style: none; }
+
+  nav .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 16px 24px 6px;
+  }
+
+  nav a {
+    display: block;
+    padding: 6px 24px;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.15s, background 0.15s;
+    border-left: 2px solid transparent;
+  }
+
+  nav a:hover {
+    color: var(--text);
+    background: var(--surface2);
+    border-left-color: var(--border);
+  }
+
+  nav a.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+  }
+
+  main {
+    flex: 1;
+    max-width: 820px;
+    padding: 64px 56px;
+    min-width: 0;
+  }
+
+  /* ── Typography ── */
+  .doc-header {
+    margin-bottom: 56px;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .doc-header .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .doc-header h1 {
+    font-family: var(--serif);
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  .doc-header .lead {
+    font-size: 16px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    max-width: 600px;
+  }
+
+  .doc-header .meta {
+    margin-top: 20px;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    background: var(--surface);
+  }
+
+  .badge.green { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+  .badge.blue { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
+  .badge.gold { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+  section { margin-bottom: 72px; }
+
+  h2 {
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-soft);
+    scroll-margin-top: 32px;
+  }
+
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin: 32px 0 12px;
+  }
+
+  h4 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 24px 0 8px;
+  }
+
+  p { color: var(--text-muted); margin-bottom: 14px; }
+
+  strong { color: var(--text); font-weight: 600; }
+
+  em { font-style: italic; color: var(--text-muted); }
+
+  /* ── Code ── */
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    padding: 20px 24px;
+    border-radius: 6px;
+    overflow-x: auto;
+    line-height: 1.65;
+    margin: 16px 0;
+    color: #c8c8d4;
+  }
+
+  pre .c { color: var(--text-dim); }          /* comment */
+  pre .k { color: var(--blue); }              /* keyword */
+  pre .s { color: var(--green); }             /* string */
+  pre .f { color: var(--accent); }            /* function/type */
+  pre .n { color: var(--purple); }            /* number/const */
+
+  /* ── Callouts ── */
+  .callout {
+    border-left: 3px solid var(--border);
+    background: var(--surface);
+    padding: 16px 20px;
+    border-radius: 0 6px 6px 0;
+    margin: 20px 0;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .callout.gold { border-left-color: var(--accent); background: var(--accent-soft); }
+  .callout.green { border-left-color: var(--green); background: var(--green-soft); }
+  .callout.blue { border-left-color: var(--blue); background: var(--blue-soft); }
+  .callout.red { border-left-color: var(--red); background: var(--red-soft); }
+  .callout.purple { border-left-color: var(--purple); background: var(--purple-soft); }
+  .callout strong { display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .callout.gold strong { color: var(--accent); }
+  .callout.green strong { color: var(--green); }
+  .callout.blue strong { color: var(--blue); }
+  .callout.red strong { color: var(--red); }
+  .callout.purple strong { color: var(--purple); }
+
+  /* ── Tables ── */
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13.5px; }
+  th { text-align: left; padding: 10px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; color: var(--text-muted); border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td code { font-size: 11.5px; }
+
+  /* ── Flow diagram ── */
+  .flow {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px 32px;
+    margin: 20px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.9;
+    color: #c8c8d4;
+    overflow-x: auto;
+  }
+
+  .flow .step-ok { color: var(--green); }
+  .flow .step-warn { color: var(--accent); }
+  .flow .step-err { color: var(--red); }
+  .flow .step-lbl { color: var(--blue); }
+  .flow .step-dim { color: var(--text-dim); }
+
+  /* ── Layer boxes ── */
+  .layer-stack { display: flex; flex-direction: column; gap: 3px; margin: 20px 0; }
+
+  .layer {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+    background: var(--surface);
+  }
+
+  .layer-gateway { border-left: 3px solid var(--blue); }
+  .layer-agent { border-left: 3px solid var(--accent); }
+  .layer-integration { border-left: 3px solid var(--green); }
+
+  .layer .layer-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 4px;
+  }
+
+  .layer-gateway .layer-name { color: var(--blue); }
+  .layer-agent .layer-name { color: var(--accent); }
+  .layer-integration .layer-name { color: var(--green); }
+
+  .layer .layer-desc { font-size: 13px; color: var(--text-muted); }
+  .layer .layer-files { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .layer .layer-files code { font-size: 11px; }
+
+  /* ── Card grid ── */
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+
+  .card .card-icon { font-size: 20px; margin-bottom: 8px; }
+  .card .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .card .card-body { font-size: 12.5px; color: var(--text-muted); line-height: 1.6; }
+
+  /* ── Decision path ── */
+  .decision {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 20px 0;
+  }
+
+  .decision .path {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    background: var(--surface);
+  }
+
+  .decision .path.hit { border-top: 3px solid var(--green); }
+  .decision .path.miss { border-top: 3px solid var(--accent); }
+
+  .decision .path-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+  }
+
+  .path.hit .path-label { color: var(--green); }
+  .path.miss .path-label { color: var(--accent); }
+
+  .decision .path p { font-size: 13px; margin-bottom: 8px; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border-soft); margin: 48px 0; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ── Sidebar nav ── -->
+<nav>
+  <div class="logo">
+    <div class="logo-title">Syumra Agent</div>
+    <div class="logo-sub">Deep Concept Docs</div>
+  </div>
+  <ul>
+    <li class="section-label">Overview</li>
+    <li><a href="#purpose">Purpose & Scope</a></li>
+    <li><a href="#philosophy">Design Philosophy</a></li>
+
+    <li class="section-label">Architecture</li>
+    <li><a href="#layers">3-Layer Model</a></li>
+    <li><a href="#containers">Docker Topology</a></li>
+    <li><a href="#gateway">Gateway Layer</a></li>
+    <li><a href="#agents">Agent Layer</a></li>
+    <li><a href="#integrations">Integration Layer</a></li>
+
+    <li class="section-label">Core Concepts</li>
+    <li><a href="#rag">RAG Pipeline</a></li>
+    <li><a href="#kb">Knowledge Base</a></li>
+    <li><a href="#matching">Matching Algorithm</a></li>
+    <li><a href="#heartbeat">Heartbeat Pattern</a></li>
+    <li><a href="#cron">Cron Jobs</a></li>
+
+    <li class="section-label">Data & Learning</li>
+    <li><a href="#datasources">Data Sources</a></li>
+    <li><a href="#seeding">Seeding & /learn</a></li>
+    <li><a href="#search">Search Chain</a></li>
+
+    <li class="section-label">Integrations</li>
+    <li><a href="#telegram">Telegram Bot</a></li>
+    <li><a href="#ollama">Ollama LLM</a></li>
+    <li><a href="#meta">Meta / Instagram</a></li>
+    <li><a href="#tiktok">TikTok</a></li>
+
+    <li class="section-label">Operations</li>
+    <li><a href="#security">Security Model</a></li>
+    <li><a href="#extending">Extending the System</a></li>
+  </ul>
+</nav>
+
+<!-- ── Main content ── -->
+<main>
+
+  <header class="doc-header">
+    <div class="eyebrow">Internal Documentation · v1.0</div>
+    <h1>Syumra Agent<br>Deep Concept Reference</h1>
+    <p class="lead">
+      A complete architectural and conceptual breakdown of how Syumra Agent thinks, decides, learns, and generates content — written for engineers who need to extend, debug, or reason about the system.
+    </p>
+    <div class="meta">
+      <span class="badge green">● Go 1.23</span>
+      <span class="badge blue">● Python 3.12 FastAPI</span>
+      <span class="badge gold">● Self-hosted · Zero LLM cost</span>
+      <span class="badge">MongoDB · Ollama · Docker</span>
+    </div>
+  </header>
+
+  <!-- ── PURPOSE ── -->
+  <section id="purpose">
+    <h2>Purpose & Scope</h2>
+    <p>
+      Syumra Agent is a <strong>single-admin Telegram bot</strong> that automates 60–70% of the content and growth operations for the Syumra brand across Instagram and TikTok. It is not a general-purpose chatbot. Every design decision is made in service of one workflow: an admin issues a command → the system researches, drafts, analyzes, or publishes Umrah-related content → the result is returned to the admin's Telegram chat.
+    </p>
+    <p>
+      The system deliberately has <strong>no external LLM API costs</strong>. All language model inference runs locally inside a Docker container via Ollama. The knowledge base is stored in MongoDB on the same host. Search falls back to self-hosted or free public APIs. This makes the entire stack runnable for near-zero marginal cost on a mid-range VPS.
+    </p>
+
+    <div class="callout gold">
+      <strong>Core constraint</strong>
+      The system serves exactly one user: the configured admin chat ID. All other Telegram messages are silently dropped. This simplicity removes the need for authentication, session management, multi-tenancy, or rate limiting at the application level.
+    </div>
+
+    <h3>What the agent automates</h3>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">✍️</div>
+        <div class="card-title">Content Generation</div>
+        <div class="card-body">Captions for Instagram/TikTok carousels, daily Umrah tips, FAQ answers — using a KB-first, LLM-fallback pipeline.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <div class="card-title">Analytics & KPI</div>
+        <div class="card-body">Live follower/engagement metrics from Meta and TikTok APIs, with phase-based growth targets and daily digest alerts.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📣</div>
+        <div class="card-title">Influencer Outreach</div>
+        <div class="card-body">Prospect lists segmented by tier, AI-drafted DM copy, and an in-memory CRM for tracking outreach status.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🧠</div>
+        <div class="card-title">Knowledge Management</div>
+        <div class="card-body">A growing MongoDB knowledge base of Umrah facts, enriched by the admin via <code>/learn</code> and web search context.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── PHILOSOPHY ── -->
+  <section id="philosophy">
+    <h2>Design Philosophy</h2>
+    <p>
+      Three principles govern every architectural decision in this system:
+    </p>
+
+    <h4>1. Determinism before generation</h4>
+    <p>
+      When a known-good answer exists in the knowledge base, the LLM is never consulted. The <code>buildKBCaption()</code> function formats raw facts deterministically — same input, same output, every time. LLM calls are reserved for topics the KB has not yet learned. This is not an optimisation; it is a correctness guarantee. <code>llama3.2:1b</code> at 1.3 GB is capable of hallucinating Islamic jurisprudence, which would be damaging for a religious content brand.
+    </p>
+
+    <h4>2. Strict layer separation</h4>
+    <p>
+      No layer may call a layer above it. The gateway dispatches but never executes business logic. Agents orchestrate but never make HTTP calls directly. Integrations perform I/O but contain zero business rules. This means any layer can be tested, replaced, or mocked in isolation.
+    </p>
+
+    <h4>3. Async for anything slow</h4>
+    <p>
+      Ollama on a modest VPS takes 30–120 seconds to generate text. Any synchronous wait of that length would make the Telegram bot feel broken. The heartbeat goroutine pattern — spawn a background worker, push progress messages every 20 seconds, terminate on completion — makes slowness visible and tolerable rather than invisible and alarming.
+    </p>
+  </section>
+
+  <!-- ── LAYERS ── -->
+  <section id="layers">
+    <h2>3-Layer Architecture</h2>
+    <p>
+      The entire Go binary is organised into three layers with a strict downward-only call rule. Each layer has one responsibility and one only.
+    </p>
+
+    <div class="layer-stack">
+      <div class="layer layer-gateway">
+        <div class="layer-name">Gateway Layer</div>
+        <div class="layer-desc">Entry point for all external stimuli. Receives Telegram long-poll updates, enforces admin-only auth, parses command text, dispatches to the correct agent, and formats the reply back to Telegram. Runs cron jobs on WIB schedule. Contains zero business logic.</div>
+        <div class="layer-files">
+          <code>gateway/telegram.go</code>
+        </div>
+      </div>
+      <div style="text-align:center;font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:2px 0">↓ calls downward only</div>
+      <div class="layer layer-agent">
+        <div class="layer-name">Agent Layer</div>
+        <div class="layer-desc">Business logic and orchestration. Each agent is an independent Go package that calls integrations to gather data, applies rules, and returns a structured result. Agents never call the gateway and never call each other directly.</div>
+        <div class="layer-files">
+          <code>agents/content/agent.go</code>
+          <code>agents/analytics/agent.go</code>
+          <code>agents/outreach/agent.go</code>
+        </div>
+      </div>
+      <div style="text-align:center;font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:2px 0">↓ calls downward only</div>
+      <div class="layer layer-integration">
+        <div class="layer-name">Integration Layer</div>
+        <div class="layer-desc">Pure I/O adapters. Each package wraps one external service (API, database, LLM). No business rules live here. An integration package takes inputs, makes a network call, and returns structured data. It knows nothing about Umrah or content strategy.</div>
+        <div class="layer-files">
+          <code>integrations/instagram/</code>
+          <code>integrations/tiktok/</code>
+          <code>integrations/ollama/</code>
+          <code>integrations/search/</code>
+          <code>integrations/knowledge/</code>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout blue">
+      <strong>Why this matters for Agent 4</strong>
+      The Python FastAPI community service mirrors this exact pattern: <code>router.py</code> is the gateway, <code>agents/</code> is the business logic, and <code>integrations/ollama.py</code> is the I/O adapter. The Go binary proxies community commands via a single HTTP POST to <code>http://community:8083</code> — the Go gateway treats the entire Python service as a single integration endpoint.
+    </div>
+  </section>
+
+  <!-- ── CONTAINERS ── -->
+  <section id="containers">
+    <h2>Docker Topology</h2>
+    <p>
+      All services run on a shared Docker bridge network named <code>agent-net</code>. No ports are exposed to the host machine. The bot uses Telegram long-polling (the bot initiates an outbound HTTPS connection to Telegram's servers), so no inbound port mapping is needed.
+    </p>
+
+    <table>
+      <tr>
+        <th>Container</th>
+        <th>Internal port</th>
+        <th>Image</th>
+        <th>Role</th>
+      </tr>
+      <tr>
+        <td><code>agent</code></td>
+        <td>—</td>
+        <td>Go 1.23 binary</td>
+        <td>Gateway + Agents 1–3 compiled into one binary. The entry point.</td>
+      </tr>
+      <tr>
+        <td><code>community</code></td>
+        <td><code>8083</code></td>
+        <td>Python 3.12 + FastAPI</td>
+        <td>Agent 4 (FAQ, community content). Separate service for independent restarts.</td>
+      </tr>
+      <tr>
+        <td><code>ollama</code></td>
+        <td><code>11434</code></td>
+        <td><code>ollama/ollama:latest</code></td>
+        <td>Local LLM serving. Hosts downloaded model weights. Called by both <code>agent</code> and <code>community</code>.</td>
+      </tr>
+      <tr>
+        <td><code>mongodb</code></td>
+        <td><code>27017</code></td>
+        <td><code>mongo:latest</code></td>
+        <td>Persistent store for the <code>syumra.knowledge</code> collection. Only called by <code>agent</code>.</td>
+      </tr>
+    </table>
+
+    <div class="callout">
+      <strong>Why Agent 4 is a separate Python service</strong>
+      Ollama's Python SDK supports streaming natively and has a more mature async interface than the Go HTTP client approach. Separating community features into Python allows independent restarts (rebuilding <code>community</code> without touching the Go binary) and lets the two runtimes evolve independently. The cost is one extra HTTP hop from <code>agent</code> → <code>community</code> for community commands.
+    </div>
+  </section>
+
+  <!-- ── GATEWAY ── -->
+  <section id="gateway">
+    <h2>Gateway Layer — Deep Dive</h2>
+    <p>
+      <code>gateway/telegram.go</code> is the single entry point for everything that happens in the system. It does five things: poll for messages, enforce the admin gate, parse commands, dispatch to agents, and schedule cron jobs.
+    </p>
+
+    <h3>Long-polling mechanics</h3>
+    <p>
+      The bot uses <code>GetUpdatesChan(u)</code> from the <code>go-telegram-bot-api</code> library with a 60-second timeout. This means the bot opens a long-lived HTTPS connection to Telegram's servers. Telegram holds the connection open and flushes any pending updates immediately when they arrive, or returns an empty response after 60 seconds. The bot then immediately re-opens the connection. This is more efficient than frequent short polling and requires no inbound firewall rules.
+    </p>
+
+    <h3>Admin gate</h3>
+    <p>
+      Every incoming <code>Update</code> is checked against the <code>TELEGRAM_CHAT_ID</code> environment variable before any other processing occurs:
+    </p>
+    <pre><span class="k">if</span> update.Message.Chat.ID != adminChatID {
+    log.Printf(<span class="s">"⛔ Ignored chat_id=%d"</span>, update.Message.Chat.ID)
+    <span class="k">continue</span>  <span class="c">// silently drop — no reply sent</span>
+}</pre>
+    <p>
+      Non-matching IDs receive no acknowledgement. This means the bot cannot be discovered or probed by other Telegram users — it simply does not respond to them.
+    </p>
+
+    <h3>Command dispatch</h3>
+    <p>
+      After the gate check, the message text is split on the first space to extract the command name and arguments. A <code>switch</code> statement routes to the appropriate agent method. The gateway then sends the returned string back to Telegram. This is the only place where Telegram API calls are made — agents and integrations never call the Telegram API directly.
+    </p>
+
+    <h3>Markdown fallback</h3>
+    <p>
+      All replies are sent with <code>ParseMode: Markdown</code>. If Telegram rejects the message (e.g. an LLM-generated reply contains unclosed asterisks or underscores that break Markdown parsing), the gateway catches the API error and retries the same message with plain text. This prevents LLM formatting inconsistencies from causing silent delivery failures.
+    </p>
+  </section>
+
+  <!-- ── AGENTS ── -->
+  <section id="agents">
+    <h2>Agent Layer — All Five Agents</h2>
+
+    <h4>Agent 1 — Content Factory <code>agents/content/</code></h4>
+    <p>
+      The most complex agent. Handles <code>/caption</code>, <code>/tips</code>, <code>/research</code>, <code>/schedule</code>, and <code>/learn</code>. Owns the RAG pipeline — it decides whether to call the KB or the LLM based on the search result, and calls <code>buildKBCaption()</code> or the Ollama integration accordingly. Also owns the <code>EnrichFacts()</code> flow used by <code>/learn</code> to combine web context with admin-supplied facts before persisting to MongoDB.
+    </p>
+
+    <h4>Agent 2 — Analytics <code>agents/analytics/</code></h4>
+    <p>
+      Calls the Instagram and TikTok integration clients to fetch live metrics. Computes progress against phase targets, identifies growth patterns, and formats the KPI digest. The <code>alertEnabled</code> flag is toggled by <code>/alert_on</code> and <code>/alert_off</code> commands; when enabled, the cron job at 08:00 WIB calls <code>analytics.Report()</code> automatically.
+    </p>
+
+    <h4>Agent 3 — Influencer Outreach <code>agents/outreach/</code></h4>
+    <p>
+      Manages a tiered influencer list (Nano / Micro / Macro) and uses Ollama to draft personalized DM copy for each tier. Maintains an in-memory CRM map that stores outreach attempts. <strong>Important:</strong> this CRM is not persisted to MongoDB — it is lost on container restart. This is a known limitation documented in COMMANDS.md.
+    </p>
+
+    <h4>Agent 4 — Community FAQ <code>community/agents/</code></h4>
+    <p>
+      Lives in the Python FastAPI service. Handles <code>/faq</code>. Receives the question via an HTTP POST from the Go gateway, runs a prompt through the Python Ollama client, and returns a structured Islamic-tone response. The Go gateway calls <code>proxyCommunity("/faq", payload)</code> and passes the result directly to Telegram.
+    </p>
+
+    <h4>Agent 5 — Knowledge Base <code>agents/content/ + integrations/knowledge/</code></h4>
+    <p>
+      Not a standalone agent package — KB management methods live in the content agent and delegate to <code>integrations/knowledge/umrah.go</code>. Handles <code>/learn</code> (write) and the lookup calls from <code>/caption</code> (read). The integration package owns all MongoDB operations.
+    </p>
+  </section>
+
+  <!-- ── INTEGRATIONS ── -->
+  <section id="integrations">
+    <h2>Integration Layer — All Adapters</h2>
+    <table>
+      <tr><th>Package</th><th>External service</th><th>Protocol</th><th>Auth method</th></tr>
+      <tr><td><code>integrations/instagram/</code></td><td>Meta Graph API v19.0</td><td>HTTPS REST</td><td>System User token in query param</td></tr>
+      <tr><td><code>integrations/tiktok/</code></td><td>TikTok Open API v2</td><td>HTTPS REST</td><td>Bearer token in header</td></tr>
+      <tr><td><code>integrations/ollama/</code></td><td>Ollama (local)</td><td>HTTP on <code>:11434</code></td><td>None (internal Docker network)</td></tr>
+      <tr><td><code>integrations/search/</code></td><td>SearXNG / Tavily / Wikipedia</td><td>HTTPS / HTTP</td><td>API key (Tavily only)</td></tr>
+      <tr><td><code>integrations/knowledge/</code></td><td>MongoDB</td><td>TCP <code>:27017</code></td><td>None (internal Docker network)</td></tr>
+      <tr><td><code>community/integrations/ollama.py</code></td><td>Ollama (local)</td><td>HTTP on <code>:11434</code></td><td>None</td></tr>
+    </table>
+  </section>
+
+  <hr>
+
+  <!-- ── RAG PIPELINE ── -->
+  <section id="rag">
+    <h2>RAG Pipeline — The Core Pattern</h2>
+    <p>
+      The Retrieval-Augmented Generation pipeline is the most important concept in the entire system. It governs how every <code>/caption</code> request is handled. The fundamental principle: <strong>never call the LLM if a deterministic answer already exists.</strong>
+    </p>
+
+    <div class="flow">
+<span class="step-lbl">/caption &lt;topic&gt;</span>
+        │
+        ▼
+<span class="step-lbl">search.Search(topic)</span>
+        │
+        ├─ <span class="step-ok">KB Hit</span> ──► knowledge.Lookup() ──► MongoDB $text search
+        │               │
+        │               └─ Return facts ──► <span class="step-ok">buildKBCaption()</span>
+        │                                       │
+        │                       <span class="c">// No LLM call. Formatted deterministically.</span>
+        │                                       ▼
+        │                               <span class="step-ok">Return caption ✅</span>
+        │
+        └─ <span class="step-warn">KB Miss</span> ──► web search (SearXNG → Tavily → Wikipedia)
+                          │
+                          ├─ relevancy filter (discard geographic noise)
+                          │
+                          ▼
+                   Build context window
+                          │
+                          ▼
+                   <span class="step-warn">Ollama LLM prompt</span>
+                   <span class="c">// heartbeat goroutine active</span>
+                          │
+                          ▼
+                   <span class="step-warn">Return LLM caption (best-effort)</span>
+    </div>
+
+    <div class="decision">
+      <div class="path hit">
+        <div class="path-label">Path A — KB Hit</div>
+        <p><strong>When:</strong> MongoDB returns a document whose topic or any trigger matches the query.</p>
+        <p><strong>What happens:</strong> <code>buildKBCaption()</code> formats the raw facts text using a deterministic template with emoji hooks, bullet points, CTA, and hashtags. Ollama is never invoked.</p>
+        <p><strong>Latency:</strong> MongoDB lookup only — typically under 50ms.</p>
+        <p><strong>Accuracy:</strong> 100% — output is exactly the facts the admin stored via <code>/learn</code> or the seed data.</p>
+      </div>
+      <div class="path miss">
+        <div class="path-label">Path B — KB Miss</div>
+        <p><strong>When:</strong> No KB document matches. Topic is unknown to the system.</p>
+        <p><strong>What happens:</strong> Web search (SearXNG → Tavily → Wikipedia) fetches context snippets. A relevancy filter discards results that are geographically or topically irrelevant. Filtered context is injected into an Ollama prompt.</p>
+        <p><strong>Latency:</strong> 30–120 seconds. Heartbeat messages sent every 20s.</p>
+        <p><strong>Accuracy:</strong> Best-effort. LLM may hallucinate details not in context.</p>
+      </div>
+    </div>
+
+    <div class="callout red">
+      <strong>Why accuracy matters here</strong>
+      Syumra publishes religious content about Islamic pilgrimage rituals. A hallucinated fact about Tawaf, Ihram, or Sa'i — even if plausible-sounding — would be theologically incorrect and damaging to the brand's credibility. The KB-first design makes factual accuracy a structural guarantee rather than a probabilistic outcome.
+    </div>
+  </section>
+
+  <!-- ── KNOWLEDGE BASE ── -->
+  <section id="kb">
+    <h2>Knowledge Base — Schema & Design</h2>
+    <p>
+      The KB is a MongoDB collection (<code>syumra.knowledge</code>) with one document per topic. Each document has three fields:
+    </p>
+
+    <pre>{
+  <span class="s">"topic"</span>:    <span class="s">"Rukun &amp; Wajib Umrah"</span>,
+  <span class="s">"facts"</span>:    <span class="s">"RUKUN UMRAH (jika ditinggalkan, umrah tidak sah):\n1. Ihram..."</span>,
+  <span class="s">"triggers"</span>: [<span class="s">"rukun umrah"</span>, <span class="s">"syarat umrah"</span>, <span class="s">"wajib umrah"</span>, <span class="s">"tata cara umrah"</span>]
+}</pre>
+
+    <h4>Field purposes</h4>
+    <p>
+      <strong>topic</strong> is the canonical display name. It appears in the formatted caption output and is the human-readable identifier for the document.
+    </p>
+    <p>
+      <strong>facts</strong> is the raw text that <code>buildKBCaption()</code> formats. It is stored as plain text with embedded newlines. The quality of this field directly determines the quality of every caption generated from it. The admin controls this via <code>/learn</code>.
+    </p>
+    <p>
+      <strong>triggers</strong> is the routing mechanism. An array of query strings that should resolve to this document. Triggers are weighted higher than the topic field in the text index (weight 10 vs 2) because users query in natural language that may not match the canonical topic name exactly.
+    </p>
+
+    <h3>Text index configuration</h3>
+    <p>
+      A MongoDB compound text index is created at startup on <code>topic</code> (weight 2) and <code>triggers</code> (weight 10). This means a query matching a trigger phrase ranks twice as high as one matching only the topic name. The higher trigger weight ensures that common user phrasings like "tata cara umrah" or "doa saat tawaf" route to the correct document even if the topic is named something more formal.
+    </p>
+
+    <h3>Trigger deduplication</h3>
+    <p>
+      The <code>/learn</code> upsert uses MongoDB's <code>$addToSet</code> operator when appending triggers. This prevents the same trigger string from appearing twice in the array even if <code>/learn</code> is called multiple times for the same topic. The <code>facts</code> field is replaced on each upsert with the freshly enriched text.
+    </p>
+  </section>
+
+  <!-- ── MATCHING ── -->
+  <section id="matching">
+    <h2>Matching Algorithm</h2>
+    <p>
+      Raw MongoDB <code>$text</code> score alone is unreliable for this use case. A query like "tawaf" could match documents about "Tawaf prayer" and "Sa'i after Tawaf" with similar scores due to keyword overlap. The system therefore implements a two-stage matching process inside <code>knowledge.Lookup()</code>:
+    </p>
+
+    <div class="flow">
+<span class="step-lbl">knowledge.Lookup(query)</span>
+        │
+        ▼
+<span class="step-lbl">Stage 1: Candidate retrieval</span>
+MongoDB $text search → fetch top 10 scoring documents
+        │
+        ▼
+<span class="step-lbl">Stage 2: Deterministic substring scan</span>
+<span class="k">for each</span> candidate:
+    check if candidate.topic contains query (case-insensitive)
+    check if ANY candidate.trigger contains query (case-insensitive)
+    track: longest exact match length wins
+        │
+        ├─ <span class="step-ok">Match found</span> ──► return winner document
+        │
+        └─ <span class="step-warn">No substring match</span> ──► return top-scored document (MongoDB fallback)
+    </div>
+
+    <p>
+      The key insight is that MongoDB text scoring is used for <em>candidate retrieval</em> (narrow the search space from thousands of documents to 10), while the <em>final decision</em> is made by deterministic string matching. This eliminates false positives caused by keyword density differences and ensures the most specific trigger match wins.
+    </p>
+
+    <div class="callout purple">
+      <strong>Longest-match wins</strong>
+      If a document has a trigger "tawaf" and another has "doa saat tawaf", a query of "doa saat tawaf" will match the second document because the trigger is a longer exact match. This prevents the more general document from shadowing the more specific one.
+    </div>
+  </section>
+
+  <!-- ── HEARTBEAT ── -->
+  <section id="heartbeat">
+    <h2>Heartbeat Pattern</h2>
+    <p>
+      Ollama running <code>llama3.2:1b</code> on a modest VPS can take 30–120 seconds to generate a response. The Telegram bot API has no built-in mechanism for streaming or progress indication. Without intervention, the bot would appear frozen during LLM calls.
+    </p>
+    <p>
+      The solution is a <strong>heartbeat goroutine</strong>: a background goroutine launched at the start of any slow operation that pushes a progress message to Telegram every 20 seconds until the operation completes.
+    </p>
+
+    <pre><span class="c">// Spawned before blocking Ollama call</span>
+<span class="k">go func</span>() {
+    ticker := time.NewTicker(<span class="n">20</span> * time.Second)
+    <span class="k">defer</span> ticker.Stop()
+    elapsed := <span class="n">0</span>
+    <span class="k">for</span> {
+        <span class="k">select</span> {
+        <span class="k">case</span> &lt;-ticker.C:
+            elapsed += <span class="n">20</span>
+            bot.Send(tgbotapi.NewMessage(chatID,
+                fmt.Sprintf(<span class="s">"⏳ Caption — LLM still generating... (%ds)"</span>, elapsed)))
+        <span class="k">case</span> &lt;-done:  <span class="c">// closed when Ollama returns</span>
+            <span class="k">return</span>
+        }
+    }
+}()</pre>
+
+    <p>
+      The <code>done</code> channel is closed immediately when the Ollama response arrives. The goroutine exits on the next <code>select</code> iteration. The admin sees the LLM result appear after the last heartbeat message.
+    </p>
+
+    <p>
+      Commands that trigger heartbeats: <code>/caption</code> (KB miss path only), <code>/tips</code>, <code>/dm</code>, <code>/faq</code>, and <code>/learn</code> (during Ollama enrichment).
+    </p>
+  </section>
+
+  <!-- ── CRON ── -->
+  <section id="cron">
+    <h2>Cron Jobs</h2>
+    <p>
+      Three scheduled jobs are registered at startup in <code>gateway.StartCron()</code> using <code>robfig/cron/v3</code> with the <code>Asia/Jakarta</code> timezone loaded explicitly. All times are WIB (UTC+7).
+    </p>
+
+    <table>
+      <tr><th>Time (WIB)</th><th>Condition</th><th>Action</th></tr>
+      <tr>
+        <td><code>08:00</code></td>
+        <td><code>if alertEnabled</code></td>
+        <td>Send daily KPI digest — calls <code>analytics.Report()</code> and pushes follower count, engagement, and phase progress to the admin chat.</td>
+      </tr>
+      <tr>
+        <td><code>09:00</code></td>
+        <td>Always</td>
+        <td>Generate and send a daily Umrah tip — calls <code>content.GenerateTip()</code> which selects a random topic and calls Ollama. This is the only fully autonomous content generation that runs without admin interaction.</td>
+      </tr>
+      <tr>
+        <td><code>21:00</code></td>
+        <td><code>if posts &lt; 2</code></td>
+        <td>Evening posting warning — if fewer than 2 posts were made today, sends a reminder to the admin chat. The post counter is tracked in-memory and resets at midnight.</td>
+      </tr>
+    </table>
+
+    <div class="callout">
+      <strong>Why Jakarta timezone matters</strong>
+      <code>robfig/cron/v3</code> defaults to UTC. Without explicitly loading <code>time.LoadLocation("Asia/Jakarta")</code>, the 08:00 cron would fire at 01:00 WIB — sending a morning KPI report in the middle of the night.
+    </div>
+  </section>
+
+  <hr>
+
+  <!-- ── DATA SOURCES ── -->
+  <section id="datasources">
+    <h2>Data Sources</h2>
+    <p>
+      The system draws from four distinct categories of data. Understanding their reliability and cost profile is essential for reasoning about system behaviour under failure.
+    </p>
+
+    <table>
+      <tr><th>Source</th><th>Type</th><th>Reliability</th><th>Cost</th><th>Used by</th></tr>
+      <tr>
+        <td><code>defaultIndex</code> in <code>umrah.go</code></td>
+        <td>Hardcoded Go array</td>
+        <td>Perfect — never fails</td>
+        <td>$0</td>
+        <td>Auto-seed on empty DB</td>
+      </tr>
+      <tr>
+        <td>MongoDB <code>syumra.knowledge</code></td>
+        <td>Local database</td>
+        <td>High — same host</td>
+        <td>$0</td>
+        <td><code>/caption</code>, <code>/learn</code></td>
+      </tr>
+      <tr>
+        <td>Admin Telegram input</td>
+        <td>Manual</td>
+        <td>Perfect — admin controlled</td>
+        <td>$0</td>
+        <td><code>/learn</code></td>
+      </tr>
+      <tr>
+        <td>SearXNG (self-hosted)</td>
+        <td>Metasearch</td>
+        <td>High — Docker local</td>
+        <td>$0</td>
+        <td>Web RAG fallback, <code>/learn</code></td>
+      </tr>
+      <tr>
+        <td>Tavily Search API</td>
+        <td>AI search API</td>
+        <td>High — proper API</td>
+        <td>1,000 free/mo then $4–8/1K</td>
+        <td>SearXNG fallback</td>
+      </tr>
+      <tr>
+        <td>Wikipedia (id)</td>
+        <td>Public API</td>
+        <td>High — official API</td>
+        <td>$0</td>
+        <td>Supplement to web search</td>
+      </tr>
+      <tr>
+        <td>Meta Graph API</td>
+        <td>Official REST API</td>
+        <td>High — official API</td>
+        <td>$0 (rate limited)</td>
+        <td><code>/kpi</code>, <code>/report</code>, <code>/post_ig</code></td>
+      </tr>
+      <tr>
+        <td>TikTok Open API v2</td>
+        <td>Official REST API</td>
+        <td>High — official API</td>
+        <td>$0 (read only)</td>
+        <td><code>/kpi</code>, <code>/post_tt</code></td>
+      </tr>
+      <tr>
+        <td>In-memory CRM</td>
+        <td>Go map (volatile)</td>
+        <td>Resets on restart</td>
+        <td>$0</td>
+        <td><code>/crm</code>, <code>/dm</code></td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ── SEEDING & LEARN ── -->
+  <section id="seeding">
+    <h2>Seeding & The /learn Pipeline</h2>
+
+    <h3>Automatic seeding on startup</h3>
+    <p>
+      The Go package <code>integrations/knowledge</code> has an <code>init()</code> function that runs when the process starts. It connects to MongoDB, counts documents in <code>syumra.knowledge</code>, and if the collection is empty, bulk-inserts the <code>defaultIndex</code> array. This array is compiled directly into the Go binary and contains hundreds of pre-written Umrah fact documents spanning Rukun Umrah, all five Miqat points, Tawaf prayers, Sa'i steps, Tahalul, and Medina history.
+    </p>
+    <p>
+      Seeding is idempotent with respect to the count check — it only runs if the collection is empty. To force a re-seed, the collection must be dropped manually:
+    </p>
+    <pre>docker exec -it syumra-agent-mongodb-1 \
+  mongosh syumra --eval <span class="s">"db.knowledge.drop()"</span>
+docker compose restart agent</pre>
+
+    <h3>/learn enrichment pipeline</h3>
+    <p>
+      <code>/learn</code> is how the KB grows beyond the seed data. The pipeline involves three distinct phases:
+    </p>
+
+    <div class="flow">
+<span class="step-lbl">Admin: /learn Kiswah | kiswah, kain kabah | Kain Ka'bah diganti tiap 9 Dzulhijjah</span>
+        │
+        ▼
+<span class="step-lbl">Phase 1 — Web context retrieval</span>
+SearchWebOnly("Kiswah")
+<span class="c">    // Bypasses KB lookup — always fetches fresh web data</span>
+<span class="c">    // SearXNG → Tavily → Wikipedia</span>
+<span class="c">    // Returns: title, URL, snippet for each result</span>
+        │
+        ▼
+<span class="step-lbl">Phase 2 — Ollama enrichment</span>
+Prompt: <span class="s">"You are a researcher. Given these web snippets and admin facts,
+produce a structured bullet-point fact list about Kiswah.
+Filter out irrelevant text. Be concise and accurate."</span>
+<span class="c">    // Ollama acts as a normalizer and deduplicator</span>
+<span class="c">    // Output: clean bullet-point text</span>
+        │
+        ▼
+<span class="step-lbl">Phase 3 — MongoDB upsert</span>
+knowledge.Learn("Kiswah", ["kiswah", "kain kabah"], enrichedFacts)
+<span class="c">    // $set: facts = enrichedFacts</span>
+<span class="c">    // $addToSet: triggers = new trigger strings</span>
+<span class="c">    // Upsert: creates document if topic doesn't exist</span>
+        │
+        ▼
+<span class="step-ok">✅ Knowledge Base diupdate!</span>
+    </div>
+
+    <div class="callout gold">
+      <strong>Ollama's role in /learn</strong>
+      Ollama does not <em>generate</em> the facts — the admin provides those. Ollama's role here is purely as a <em>normalizer</em>: it takes potentially messy web snippets and admin notes and produces a clean, structured bullet-point list. This is a much simpler prompt than caption generation and is less susceptible to hallucination because the output is grounded in explicit input text.
+    </div>
+  </section>
+
+  <!-- ── SEARCH CHAIN ── -->
+  <section id="search">
+    <h2>Search Provider Chain</h2>
+    <p>
+      Web search is used in two contexts: as a RAG fallback for <code>/caption</code> when the KB has no match, and as the enrichment source for <code>/learn</code>. The provider chain tries sources in priority order and stops at the first that returns usable results.
+    </p>
+
+    <div class="flow">
+<span class="step-lbl">search.Search(query)</span>
+        │
+        ▼
+cache.Get(query)  <span class="c">// MongoDB TTL cache, 24h expiry</span>
+        ├─ <span class="step-ok">HIT</span> ──► return cached results immediately (~0ms)
+        │
+        └─ <span class="step-warn">MISS</span>
+              │
+              ▼
+        SearXNG.Search(query)  <span class="c">// Self-hosted Docker, Bahasa ID</span>
+              ├─ <span class="step-ok">OK + results</span> ──► proceed to Wikipedia supplement
+              └─ <span class="step-err">error / empty</span>
+                      │
+                      ▼
+                Tavily.Search(query)  <span class="c">// Only if TAVILY_API_KEY set</span>
+                      ├─ <span class="step-ok">OK + results</span> ──► proceed to Wikipedia supplement
+                      └─ <span class="step-err">not configured / error</span> ──► skip
+                              │
+                              ▼
+                      Wikipedia(id).Search(query)  <span class="c">// Always appended</span>
+                              │
+                              ▼
+                      deduplicate(results)
+                              │
+                              ▼
+                      cache.Set(results, TTL=24h)  <span class="c">// async goroutine</span>
+                              │
+                              ▼
+                      <span class="step-ok">return []Result</span>
+    </div>
+
+    <h3>Relevancy filtering</h3>
+    <p>
+      Search results are filtered before being injected into an Ollama prompt. The filter checks whether the snippet text contains Umrah-relevant keywords. This prevents results like "Makkah, a city in Saudi Arabia with a population of..." from polluting the context window with geographic noise when the query was intended to return ritual procedures.
+    </p>
+
+    <h3>Context window construction</h3>
+    <p>
+      Filtered results are formatted as a numbered list of <code>Source: snippet</code> pairs. This formatted string is prepended to the Ollama prompt as the context window. The LLM is instructed to answer only from the provided context. If the context is empty after filtering, the LLM is told to answer from its general training knowledge — which for Umrah topics at <code>llama3.2:1b</code> scale is imprecise.
+    </p>
+  </section>
+
+  <hr>
+
+  <!-- ── TELEGRAM INTEGRATION ── -->
+  <section id="telegram">
+    <h2>Telegram Bot Integration</h2>
+    <table>
+      <tr><th>Concern</th><th>Implementation</th></tr>
+      <tr><td>Library</td><td><code>github.com/go-telegram-bot-api/telegram-bot-api/v5</code></td></tr>
+      <tr><td>Update method</td><td>Long-poll via <code>GetUpdatesChan(u)</code>, 60s timeout</td></tr>
+      <tr><td>Auth</td><td><code>TELEGRAM_BOT_TOKEN</code> from <code>@BotFather</code></td></tr>
+      <tr><td>Admin gate</td><td><code>TELEGRAM_CHAT_ID</code> — mismatches silently dropped</td></tr>
+      <tr><td>Slow ops</td><td>Heartbeat goroutine, 20s interval</td></tr>
+      <tr><td>Parse mode</td><td>Markdown with plain-text retry on parse failure</td></tr>
+      <tr><td>Inbound ports</td><td>None required — bot initiates outbound HTTPS</td></tr>
+    </table>
+  </section>
+
+  <!-- ── OLLAMA ── -->
+  <section id="ollama">
+    <h2>Ollama Local LLM</h2>
+    <p>
+      Ollama runs as the <code>ollama</code> Docker container and exposes a REST API at <code>http://ollama:11434</code> on <code>agent-net</code>. Both the Go agent and the Python community service call it independently.
+    </p>
+
+    <h3>Prompt structure</h3>
+    <p>
+      Every Ollama call sends a <code>system</code> field (the persona) and a <code>prompt</code> field (the task + context). The <code>stream: false</code> parameter is always set — the client waits for the full response before processing. Streaming is not used because the Telegram API does not support streaming message updates.
+    </p>
+
+    <pre>{
+  <span class="s">"model"</span>:  <span class="s">"llama3"</span>,
+  <span class="s">"system"</span>: <span class="s">"Kamu adalah copywriter konten Umrah profesional..."</span>,
+  <span class="s">"prompt"</span>: <span class="s">"Buat caption Instagram tentang Tawaf berdasarkan konteks:\n[context]"</span>,
+  <span class="s">"stream"</span>: <span class="k">false</span>
+}</pre>
+
+    <h3>Error handling</h3>
+    <table>
+      <tr><th>Condition</th><th>Response</th></tr>
+      <tr><td>HTTP timeout (&gt;120s, Go; httpx timeout, Python)</td><td>Error surfaced to admin: <em>⚠️ Ollama timeout — model is loading. Try again in 30s.</em></td></tr>
+      <tr><td>Model not found</td><td>Ollama error message extracted and passed through to admin</td></tr>
+      <tr><td>OOM / container crash</td><td>Container restarts via Docker <code>restart: unless-stopped</code>; first call after restart triggers model reload (slow)</td></tr>
+    </table>
+
+    <h3>Model selection</h3>
+    <p>
+      <code>OLLAMA_MODEL</code> in <code>.env</code> controls which model is used. <code>llama3</code> (8B parameters, ~5 GB) gives better output quality. <code>llama3.2:1b</code> (1.3 GB) fits on servers with 8 GB RAM. The tradeoff is output quality vs. memory and generation speed.
+    </p>
+  </section>
+
+  <!-- ── META ── -->
+  <section id="meta">
+    <h2>Meta Graph API — Instagram</h2>
+    <p>
+      The Instagram integration uses Meta Graph API v19.0 with a System User token. It wraps two operations:
+    </p>
+    <h4>Metrics retrieval</h4>
+    <pre>GET https://graph.facebook.com/v19.0/{ig_user_id}
+    ?fields=followers_count,media_count
+    &amp;access_token={token}</pre>
+    <p>
+      Called by Agent 2 for <code>/kpi</code> and <code>/report</code>. Returns current follower count and total media count.
+    </p>
+    <h4>Two-step publish flow</h4>
+    <p>
+      Instagram's API requires creating a media container first, then publishing it — two separate API calls:
+    </p>
+    <pre><span class="c">// Step 1: Create container</span>
+POST /v19.0/{ig_user_id}/media
+body: { caption, access_token }
+→ returns creation_id
+
+<span class="c">// Step 2: Publish container</span>
+POST /v19.0/{ig_user_id}/media_publish
+body: { creation_id, access_token }
+→ returns live post id</pre>
+    <p>
+      The <code>/post_ig</code> command in the current implementation proxies to the Python community service's <code>/post/instagram</code> endpoint, which returns the compiled caption. The Go Meta Graph API publish endpoints exist in the integration layer but may not yet be wired end-to-end.
+    </p>
+  </section>
+
+  <!-- ── TIKTOK ── -->
+  <section id="tiktok">
+    <h2>TikTok Open API v2</h2>
+    <p>
+      The TikTok integration is intentionally limited to read-only metrics. TikTok's API requires binary video chunk uploads via a complex multipart process for direct publishing — this is omitted by design.
+    </p>
+    <h4>Creator info endpoint</h4>
+    <pre>GET https://open.tiktokapis.com/v2/user/info/
+    ?fields=follower_count,likes_count,video_count
+Authorization: Bearer {access_token}</pre>
+    <h4>Posting workaround</h4>
+    <p>
+      <code>/post_tt</code> returns the formatted caption text alongside a link to <code>https://www.tiktok.com/upload</code>. The admin pastes the caption manually. This is a deliberate tradeoff: the complexity of TikTok's binary video upload API exceeds the maintenance burden for the current project scope.
+    </p>
+  </section>
+
+  <hr>
+
+  <!-- ── SECURITY ── -->
+  <section id="security">
+    <h2>Security Model</h2>
+    <p>
+      The security model is intentionally simple because the threat model is narrow: the only risk is an unauthorized user gaining access to the bot's capabilities. There is no user data at stake beyond the knowledge base content.
+    </p>
+    <table>
+      <tr><th>Control</th><th>Implementation</th><th>What it prevents</th></tr>
+      <tr>
+        <td>Admin-only gate</td>
+        <td><code>msg.Chat.ID != adminChatID</code> → drop</td>
+        <td>Any Telegram user other than the admin interacting with the bot</td>
+      </tr>
+      <tr>
+        <td>No host-exposed ports</td>
+        <td>All Docker services on internal <code>agent-net</code> bridge</td>
+        <td>MongoDB, Ollama, and community service reachable only from within Docker network</td>
+      </tr>
+      <tr>
+        <td>Secrets via env vars</td>
+        <td><code>.env</code> → Docker env → <code>os.Getenv()</code></td>
+        <td>API tokens never hardcoded or committed to version control</td>
+      </tr>
+      <tr>
+        <td>Long-poll (not webhook)</td>
+        <td>Bot initiates outbound HTTPS; no inbound port needed</td>
+        <td>No public HTTPS endpoint to secure or misconfigure</td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ── EXTENDING ── -->
+  <section id="extending">
+    <h2>Extending the System</h2>
+
+    <h3>Adding a new Telegram command</h3>
+    <p>Three steps, in order:</p>
+    <p>1. Implement the logic in the relevant agent package (e.g. <code>agents/analytics/agent.go</code> for a new analytics command).</p>
+    <p>2. Register the command in the gateway's switch block in <code>gateway/telegram.go</code>:</p>
+    <pre><span class="k">case</span> <span class="s">"audit"</span>:
+    reply = b.analytics.RunAudit()</pre>
+    <p>3. Append the command to the <code>helpText</code> constant at the bottom of <code>telegram.go</code>.</p>
+
+    <h3>Adding a new Go agent</h3>
+    <p>1. Create <code>agents/yourname/agent.go</code> with a struct and constructor:</p>
+    <pre><span class="k">package</span> yourname
+
+<span class="k">type</span> <span class="f">Agent</span> <span class="k">struct</span> {}
+<span class="k">func</span> <span class="f">New</span>() *<span class="f">Agent</span> { <span class="k">return</span> &amp;<span class="f">Agent</span>{} }</pre>
+    <p>2. Instantiate in <code>cmd/main.go</code> and pass to <code>gateway.New(...)</code>.</p>
+    <p>3. Add the agent as a field in the gateway struct in <code>telegram.go</code>.</p>
+
+    <h3>Adding a new Python agent</h3>
+    <p>1. Add a route in <code>community/gateway/router.py</code>.</p>
+    <p>2. Implement prompt logic under <code>community/agents/yourname.py</code>.</p>
+    <p>3. Add dependencies to <code>community/requirements.txt</code> if needed.</p>
+    <p>4. Rebuild: <code>docker compose up -d --build community</code></p>
+
+    <h3>Modifying the KB schema</h3>
+    <p>All MongoDB schema code lives in <code>integrations/knowledge/umrah.go</code>. Update the <code>Document</code> struct's <code>bson</code> tags, adjust index weights in <code>init()</code>, and append new seed entries to <code>defaultIndex</code>. To apply schema changes to an existing deployment, drop and re-seed the collection:</p>
+    <pre>docker exec -it syumra-agent-mongodb-1 \
+  mongosh syumra --eval <span class="s">"db.knowledge.drop()"</span>
+docker compose restart agent</pre>
+
+    <div class="callout green">
+      <strong>Coding standards</strong>
+      Go: format with <code>go fmt ./...</code>. Never call external APIs directly inside an agent — abstract everything behind an integration package. Python: use <code>pydantic</code> schemas for request/response validation in routers; standardize errors with <code>fastapi.HTTPException</code>.
+    </div>
+  </section>
+
+</main>
+</div>
+
+<script>
+  // Active nav highlight on scroll
+  const sections = document.querySelectorAll('section[id], header[id]');
+  const navLinks = document.querySelectorAll('nav a');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(a => {
+          a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id);
+        });
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>

@@ -35,19 +35,55 @@ type Snapshot struct {
 }
 
 // Collect pulls live data from IG and TikTok APIs.
+// Engagement rate is now calculated dynamically from the last 10 posts.
 func (a *Agent) Collect() (Snapshot, error) {
 	igData, igErr := a.ig.GetInsights()
 	ttData, ttErr := a.tt.GetCreatorInfo()
 	if igErr != nil || ttErr != nil {
 		return Snapshot{Cached: true}, fmt.Errorf("partial failure: ig=%v tt=%v", igErr, ttErr)
 	}
+
+	engagement := a.calculateEngagement()
+
 	return Snapshot{
 		IGFollowers:     igData.Followers,
-		IGEngagement:    14.2, // hardcoded until Insights API connected
+		IGEngagement:    engagement,
 		IGPostsThisWeek: igData.MediaCount,
 		TikTokFollowers: ttData.FollowerCount,
 		CollectedAt:     time.Now(),
 	}, nil
+}
+
+// calculateEngagement computes the average engagement rate from the last 10 posts.
+// Formula: (likes + comments + shares + saves) / reach × 100
+// Returns 0.0 if no media data is available (safe fallback).
+func (a *Agent) calculateEngagement() float64 {
+	mediaIDs, err := a.ig.GetRecentMedia(10)
+	if err != nil || len(mediaIDs) == 0 {
+		return 0.0
+	}
+
+	var totalEngRate float64
+	validPosts := 0
+
+	for _, id := range mediaIDs {
+		mi, err := a.ig.GetMediaInsights(id)
+		if err != nil {
+			continue
+		}
+		if mi.Reach == 0 {
+			continue
+		}
+		interactions := float64(mi.Likes + mi.Comments + mi.Shares + mi.Saves)
+		rate := (interactions / float64(mi.Reach)) * 100.0
+		totalEngRate += rate
+		validPosts++
+	}
+
+	if validPosts == 0 {
+		return 0.0
+	}
+	return totalEngRate / float64(validPosts)
 }
 
 // --- pattern_finder.go logic ---

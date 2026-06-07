@@ -81,5 +81,11 @@ docker exec syumra-agent-ollama-1 ollama list  # available LLM models
 
 ## Docs
 
-- [`docs/plans/2026-04-28-syumra-agent-v2.md`](docs/plans/2026-04-28-syumra-agent-v2.md) — full design doc
-- [`docs/plans/2026-04-27-syumra-agent-design.md`](docs/plans/2026-04-27-syumra-agent-design.md) — v1 design (archived)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered architecture, data flows, and sequence diagrams.
+- [`docs/COMMANDS.md`](docs/COMMANDS.md) — Detailed Telegram command reference and pipeline flows.
+- [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — Configuration and technical details of external integrations.
+- [`docs/KNOWLEDGE_BASE.md`](docs/KNOWLEDGE_BASE.md) — MongoDB schema, text indexing, and the RAG pipeline priority.
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Local Docker Compose setup, environment parameters, and troubleshooting.
+- [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) — Guide for adding new agents, commands, and modifying schemas.
+- [`docs/plans/2026-04-28-syumra-agent-v2.md`](docs/plans/2026-04-28-syumra-agent-v2.md) — Full design doc.
+- [`docs/plans/2026-04-27-syumra-agent-design.md`](docs/plans/2026-04-27-syumra-agent-design.md) — v1 design (archived).
