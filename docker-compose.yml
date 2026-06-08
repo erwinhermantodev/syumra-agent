@@ -46,8 +46,8 @@ services:
   # ── Ollama LLM (local, zero API cost) ──
   ollama:
     image: ollama/ollama:latest
-    expose:
-      - "11434"
+    ports:
+      - "11434:11434"
     volumes:
       - ollama-data:/root/.ollama
     networks:
